@@ -41,6 +41,37 @@ async function readBody(request) {
         chunks.push(Buffer.from(chunk));
     return Buffer.concat(chunks).toString('utf8');
 }
+async function saveEnvSetting(key, value) {
+    const envPath = path_1.default.resolve(process.cwd(), '.env');
+    let contents = '';
+    try {
+        contents = await promises_1.default.readFile(envPath, 'utf8');
+    }
+    catch {
+        contents = '';
+    }
+    const line = `${key}=${value}`;
+    const pattern = new RegExp(`^${key}=.*$`, 'm');
+    contents = pattern.test(contents)
+        ? contents.replace(pattern, line)
+        : `${contents.replace(/\s*$/, '')}\n${line}\n`;
+    await promises_1.default.writeFile(envPath, contents, 'utf8');
+}
+async function updateCreatorSettings(body) {
+    if (activeProcess)
+        throw new Error('Stop the active job before changing creator settings');
+    const creatorUrl = body.creatorUrl?.trim() || '';
+    const creatorName = body.creatorName?.trim() || '';
+    const parsedUrl = new URL(creatorUrl);
+    if (!['http:', 'https:'].includes(parsedUrl.protocol))
+        throw new Error('Creator URL must use http or https');
+    await saveEnvSetting('GANKNOW_CREATOR_URL', creatorUrl);
+    await saveEnvSetting('GANKNOW_CREATOR_NAME', creatorName);
+    process.env.GANKNOW_CREATOR_URL = creatorUrl;
+    process.env.GANKNOW_CREATOR_NAME = creatorName;
+    config_1.config.ganknowCreatorUrl = creatorUrl;
+    config_1.config.ganknowCreatorName = creatorName || parsedUrl.pathname.split('/').filter(Boolean).pop() || 'Creator';
+}
 async function getStatus() {
     const state = await (0, storage_1.readState)();
     const lastSentPost = state.lastSentDisc
@@ -184,6 +215,17 @@ const server = http_1.default.createServer(async (request, response) => {
         }
         runJob(body.job);
         sendJson(response, 202, { ok: true });
+        return;
+    }
+    if (requestUrl.pathname === '/api/settings/creator' && request.method === 'POST') {
+        try {
+            const body = JSON.parse(await readBody(request) || '{}');
+            await updateCreatorSettings(body);
+            sendJson(response, 200, { ok: true, creatorUrl: config_1.config.ganknowCreatorUrl, creatorName: config_1.config.ganknowCreatorName });
+        }
+        catch (err) {
+            sendJson(response, 400, { error: err instanceof Error ? err.message : 'Could not save creator settings' });
+        }
         return;
     }
     if (requestUrl.pathname === '/api/stop' && request.method === 'POST') {

@@ -23,7 +23,8 @@
         <span id="connectionText">Connecting</span>
       </div>
       <div id="clock" class="clock mono"></div>
-      <button id="exitButton" class="header-exit">Close</button>
+      <button id="settingsButton" class="header-settings" aria-label="Open creator settings" title="Creator settings"><span class="material-symbols-outlined">settings</span></button>
+      <button id="exitButton" class="header-exit" aria-label="Close dashboard" title="Close dashboard"><span class="material-symbols-outlined">close</span></button>
     </div>
   </header>
 
@@ -157,6 +158,28 @@
       <span class="hint">Auto-sharing stays off until you turn it on. Quiet catch-ups never announce.</span>
     </footer>
   </main>
+
+  <div id="settingsModal" class="settings-modal" hidden>
+    <div class="settings-dialog" role="dialog" aria-modal="true" aria-labelledby="settingsTitle">
+      <div class="settings-dialog-head">
+        <div>
+          <div class="kicker">CREATOR SETTINGS</div>
+          <h2 id="settingsTitle">Feed identity</h2>
+        </div>
+        <button id="closeSettingsButton" class="settings-close" aria-label="Close creator settings" title="Close creator settings"><span class="material-symbols-outlined">close</span></button>
+      </div>
+      <p class="settings-description">Change the creator feed used by fetch and publish jobs.</p>
+      <form id="creatorSettingsForm" class="settings-form">
+        <label>Creator feed URL<input id="creatorUrlInput" name="creatorUrl" type="url" required placeholder="https://ganknow.com/creator"></label>
+        <label>Display name<input id="creatorNameInput" name="creatorName" type="text" placeholder="Optional"></label>
+        <div class="settings-actions">
+          <button type="button" id="cancelSettingsButton" class="settings-cancel">Cancel</button>
+          <button type="submit" class="settings-save">Save settings</button>
+        </div>
+        <span id="settingsMessage" role="status"></span>
+      </form>
+    </div>
+  </div>
 
   <script src="/app.js"></script>
 </body>

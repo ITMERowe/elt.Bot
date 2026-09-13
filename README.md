@@ -78,6 +78,8 @@ npm run gui
 
 Open [http://127.0.0.1:4173](http://127.0.0.1:4173). The server listens on localhost only. The Discord bot logs in and appears online when the dashboard starts, but feed polling and automatic publishing remain off until enabled. It provides these actions:
 
+The **Settings** button opens a creator-settings modal where you can change `GANKNOW_CREATOR_URL` and `GANKNOW_CREATOR_NAME` without editing files. Settings are saved to `.env` and are used by the next fetch, publish, or monitor job. Stop an active job before saving a change.
+
 - **Check for new posts** runs `update-fetch` and adds new feed items to local state.
 - **Publish new posts** runs `send-new-posts` and publishes queued items in chronological order.
 - **Catch up quietly** runs `backfill-updates` without cross-posting announcement messages.
