@@ -13,3 +13,4 @@ data/
 # Parked Ganknow/Discord bot: its state, thumbnails and debug dumps
 legacy/ganknow-discord/data/
 legacy/ganknow-discord/tmp/
+.agents/
