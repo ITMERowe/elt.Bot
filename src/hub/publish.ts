@@ -4,6 +4,7 @@ import * as readline from 'readline/promises';
 import { readPackage, describeAudience, DOCS_PPV_MINIMUM, PostPackage } from './outbox';
 import { readPublished } from './queue';
 import { hasYappSession, publishToYapp } from './publishers/yapp';
+import { gankPlanFor, gankReady, publishToGank } from './publishers/gank';
 
 // npm run post -- Outbox/my-post [--to=yapp] [--live] [--force]
 // Without --live nothing is posted: it only shows what would go where.
@@ -20,10 +21,11 @@ const platforms: Record<string, Platform> = {
   yapp: {
     ready: () => (hasYappSession() ? null : 'no session, put the exported file at data/sessions/yapp.json'),
     publish: publishToYapp
-  }
+  },
+  ganknow: { ready: gankReady, publish: publishToGank }
 };
-// Patreon has no API for creating posts and Ganknow is region-blocked here, so neither has a publisher yet.
-const NOT_BUILT = ['patreon', 'ganknow'];
+// Patreon has no API for creating posts, so it has no publisher yet.
+const NOT_BUILT = ['patreon'];
 
 async function main(): Promise<void> {
   const args = process.argv.slice(2);
@@ -32,7 +34,7 @@ async function main(): Promise<void> {
   const live = args.includes('--live');
   const force = args.includes('--force');
   const to = args.find(arg => arg.startsWith('--to='));
-  const targets = to ? to.slice(5).split(',') : Object.keys(platforms);
+  const targets = to ? to.slice(5).split(',') : ['yapp']; // Gank only when asked for with --to=yapp,ganknow
 
   const pkg = readPackage(folder);
   if (pkg.publishAt && new Date(pkg.publishAt).getTime() < Date.now() + MIN_SCHEDULE_LEAD_MS) {
@@ -53,7 +55,9 @@ async function main(): Promise<void> {
     else if (published[pkg.name]?.[target] && !force) console.log(`  ${target}: already posted at ${published[pkg.name][target].at}, use --force to post again`);
     else if (platforms[target].ready()) console.log(`  ${target}: not ready, ${platforms[target].ready()}`);
     else {
-      console.log(`  ${target}: ${live ? (pkg.publishAt ? 'will schedule' : 'will post') : 'ready'}`);
+      let why = '';
+      if (target === 'ganknow') { try { gankPlanFor(pkg); } catch (error) { console.log(`  ganknow: cannot post this as it is, ${(error as Error).message}`); continue; } why = ' (Gank posting is not connected yet, so a live run stops before sending)'; }
+      console.log(`  ${target}: ${live ? (pkg.publishAt ? 'will schedule' : 'will post') : 'ready'}${why}`);
       queue.push(target);
     }
   }

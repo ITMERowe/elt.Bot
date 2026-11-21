@@ -12,7 +12,7 @@
     "start": "node dist/guiServer.js",
     "build-exe": "dotnet publish launcher/BotGuiLauncher.csproj -c Release -r win-x64 --self-contained true -p:PublishSingleFile=true -p:DebugType=None -o .",
     "legacy": "npm --prefix legacy/ganknow-discord run",
-    "test": "ts-node src/hub/outbox.test.ts && ts-node src/hub/queue.test.ts && ts-node src/hub/library.test.ts && ts-node src/hub/backup.test.ts && ts-node src/hub/analytics.test.ts && ts-node src/hub/products.test.ts && ts-node src/hub/gank.test.ts && ts-node src/hub/merge.test.ts && ts-node src/hub/gankBackup.test.ts && ts-node src/hub/rates.test.ts && ts-node src/hub/range.test.ts && ts-node src/hub/publishers/yappSchedule.test.ts"
+    "test": "ts-node src/hub/outbox.test.ts && ts-node src/hub/queue.test.ts && ts-node src/hub/library.test.ts && ts-node src/hub/backup.test.ts && ts-node src/hub/analytics.test.ts && ts-node src/hub/products.test.ts && ts-node src/hub/gank.test.ts && ts-node src/hub/merge.test.ts && ts-node src/hub/gankBackup.test.ts && ts-node src/hub/rates.test.ts && ts-node src/hub/range.test.ts && ts-node src/hub/publishers/yappSchedule.test.ts && ts-node src/hub/publishers/gankPlan.test.ts"
   },
   "dependencies": {
     "@napi-rs/canvas": "^1.0.9",

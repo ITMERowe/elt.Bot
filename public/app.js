@@ -366,7 +366,7 @@ function renderMoney() {
 	const yappValue = key => (key === 'total' ? y.total : y.parts[key]);
 	KPI_CARDS.forEach(([id, label, key]) => {
 		const shownLabel = view === 'gank' && key === 'products' ? 'Digital goods' : label;
-		$(`#kpi${id}`).previousElementSibling.textContent = `${shownLabel}, ${name}`;
+		$(`#kpi${id}`).previousElementSibling.textContent = `${shownLabel}, ${range.preset === 'custom' ? 'selected period' : name}`; // the dates are in the chart title
 		if (problem) { $(`#kpi${id}`).textContent = '-'; $(`#kpi${id}Note`).textContent = problem; return; }
 		if (view === 'yapp') { $(`#kpi${id}`).textContent = rp(yappValue(key)); $(`#kpi${id}Note`).textContent = range.preset === 'all' || !allTime.yapp ? '' : `${rp(allTime.yapp[key])} all time`; }
 		else if (view === 'gank') { $(`#kpi${id}`).textContent = usd(g[key]); $(`#kpi${id}Note`).textContent = range.preset === 'all' || !allTime.gank ? '' : `${usd(allTime.gank[key])} all time`; }
@@ -487,7 +487,7 @@ $('#rangeGrid').addEventListener('click', event => {
 $('#rangeApply').addEventListener('click', () => { range = { preset: 'custom', from: rangeDraft.from, to: rangeDraft.to }; saveRange(); setRangePop(false); syncRangeBar(); loadEarned(); });
 $('#rangeCancel').addEventListener('click', () => { setRangePop(false); $('#rangeButton').focus(); });
 $('#rangePop').addEventListener('keydown', event => { if (event.key === 'Escape') { event.preventDefault(); setRangePop(false); $('#rangeButton').focus(); } });
-document.addEventListener('click', event => { if (!$('#rangePop').hidden && !event.target.closest('.range-custom-wrap')) setRangePop(false); });
+document.addEventListener('click', event => { if (!$('#rangePop').hidden && !event.composedPath().includes($('.range-custom-wrap'))) setRangePop(false); }); // composedPath: a clicked day is already re-rendered away, so closest() would miss
 window.addEventListener('resize', () => setRangePop(false));
 
 function renderHome() {
