@@ -218,7 +218,7 @@ async function openPost(dir) {
 		item.revenue === null ? '' : `${rp(item.revenue)} earned`
 	].filter(Boolean).map(text => `<span>${escapeHtml(text)}</span>`).join('');
 	$('#postDialogTitle').textContent = item.heading;
-	body.innerHTML = `${item.differs.length ? `<p class="notice-line">The same post on Gank was uploaded differently: ${escapeHtml(item.differs.join('; '))}. What Gank has extra is saved next to it as gank-media.</p>` : ''}${item.needsReview ? '<p class="notice-line">This Gank post could be one of several saved posts, so it is saved on its own until you check.</p>' : ''}${item.removed ? `<p class="notice-line">Deleted on Yapp on ${escapeHtml(new Date(item.removed).toLocaleDateString([], { dateStyle: 'long' }))}. This copy is only in your backup.</p>` : ''}<div class="post-audience">${audience}</div><p class="post-meta">${stats}</p><div class="post-caption note">Loading...</div><div class="post-media"></div>`;
+	body.innerHTML = `${item.differs.length ? `<p class="notice-line">The same post on Gank was uploaded differently: ${escapeHtml(item.differs.join('; '))}. What Gank has extra is saved next to it as gank-media.</p>` : ''}${item.needsReview ? '<p class="notice-line">This Gank post could be one of several saved posts, so it is saved on its own until you check.</p>' : ''}${item.removed ? `<p class="notice-line">Deleted on Yapp on ${escapeHtml(new Date(item.removed).toLocaleDateString([], { dateStyle: 'long' }))}. This copy is only in your backup.</p>` : ''}<div class="post-audience">${audience}</div><p class="post-meta">${stats}</p><div class="post-caption note">Loading…</div><div class="post-media"></div>`;
 	if (!dialog.open) dialog.showModal();
 	try {
 		const post = await api(`/api/library/post?dir=${encodeURIComponent(dir)}`);
@@ -357,8 +357,8 @@ function renderMoney() {
 	const g = data?.gank?.totals;
 	const wantY = view !== 'gank';
 	const wantG = view !== 'yapp';
-	const problem = !data ? (earned?.error || 'Reading your earnings...')
-		: wantY && !y ? (yappReady ? 'Reading your earnings from Yapp...' : 'Connect Yapp in Settings')
+	const problem = !data ? (earned?.error || 'Reading your earnings…')
+		: wantY && !y ? (yappReady ? 'Reading your earnings from Yapp…' : 'Connect Yapp in Settings')
 		: wantG && !g ? (data.gankError || 'Connect Gank in Settings')
 		: view === 'both' && !fx ? 'Exchange rate unavailable' : '';
 	const name = rangeName();
@@ -379,7 +379,7 @@ function renderMoney() {
 	if (view === 'gank') {
 		$('#kpiMembersLabel').textContent = 'Subscriptions';
 		$('#kpiMembers').textContent = gankSummary ? gankSummary.subscriptions.toLocaleString('en-US') : '-';
-		$('#kpiMembersNote').textContent = gankSummary ? 'Active on Gank' : (gank.error || 'Reading Gank...');
+		$('#kpiMembersNote').textContent = gankSummary ? 'Active on Gank' : (gank.error || 'Reading Gank…');
 		$('#kpiScheduledLabel').textContent = 'Followers';
 		$('#kpiScheduled').textContent = gankSummary ? gankSummary.followers.toLocaleString('en-US') : '-';
 		$('#kpiScheduledNote').textContent = gankSummary ? 'On Gank' : '';
@@ -613,7 +613,7 @@ function renderGankMembers(append = false) {
 		const others = tier.prices.filter(price => price !== monthly);
 		const label = months => months === 1 ? 'a month' : `${months} months`;
 		return `<article class="tier-card">${append ? '<span class="chip plain tier-platform">Gank</span>' : ''}<h3 title="${escapeHtml(tier.name)}">${escapeHtml(tier.name)}</h3><span class="tier-price">${monthly ? `${usd(monthly.usd)} for ${label(monthly.months)}` : 'No price set'}</span>${others.length ? `<div class="tier-prices">${others.map(price => `<span class="chip plain">${label(price.months)}, ${usd(price.usd)}</span>`).join('')}</div>` : ''}${tier.active ? '' : '<span class="chip warn">Not active</span>'}</article>`;
-	}).join('') : `<p class="empty"><b>No Gank tiers yet</b>${gank.ready ? (gank.refreshing ? 'Reading your tiers from Gank...' : gank.error || 'Press Refresh tiers to read them.') : 'Connect Gank in Settings to see your tiers. '}${gank.ready ? '' : '<a class="button small primary" href="#settings">Connect Gank</a>'}</p>`;
+	}).join('') : `<p class="empty"><b>No Gank tiers yet</b>${gank.ready ? (gank.refreshing ? 'Reading your tiers from Gank…' : gank.error || 'Press Refresh tiers to read them.') : 'Connect Gank in Settings to see your tiers. '}${gank.ready ? '' : '<a class="button small primary" href="#settings">Connect Gank</a>'}</p>`;
 	if (!append) $('#tierCards').innerHTML = gankCards;
 	else if (summary?.tiers.length) $('#tierCards').insertAdjacentHTML('beforeend', gankCards);
 }
@@ -679,7 +679,7 @@ function renderCurrent() {
 function syncBusy() {
 	const working = uploading || !!pendingRun;
 	$('#postPreview').disabled = $('#postLive').disabled = working || serverRunning;
-	$('#postLive').textContent = working ? 'Working...' : chosenWhen() === 'schedule' ? 'Schedule' : 'Publish';
+	$('#postLive').textContent = working ? 'Working…' : chosenWhen() === 'schedule' ? 'Schedule' : 'Publish';
 	$('#postLive').setAttribute('aria-busy', String(working));
 }
 function resetForm() {
@@ -760,7 +760,7 @@ $('#tierList').addEventListener('change', () => {
 async function refreshTiers() {
 	const note = $('#tierNote');
 	$$('.js-refresh-tiers').forEach(button => { button.disabled = true; });
-	say(note, 'Reading your tiers from Yapp...');
+	say(note, 'Reading your tiers from Yapp…');
 	try {
 		const { tiers } = await api('/api/post/tiers', { method: 'POST' });
 		const message = `Loaded ${tiers.length} tier${tiers.length === 1 ? '' : 's'}.`;
@@ -1092,6 +1092,17 @@ function syncThemeButton() {
 	$('#themeToggle').setAttribute('aria-label', dark ? 'Switch to light mode' : 'Switch to dark mode');
 	$('#themeToggle').title = dark ? 'Switch to light mode' : 'Switch to dark mode';
 }
+// Menu button (narrow screens): opens the sidebar as a drawer; a link, the page behind it or Escape closes it
+const sidebar = document.getElementById('sidebar');
+const menuButton = document.getElementById('menuButton');
+const setMenu = open => {
+	sidebar.classList.toggle('open', open);
+	menuButton.setAttribute('aria-expanded', String(open));
+	menuButton.firstElementChild.textContent = open ? 'close' : 'menu';
+};
+menuButton.addEventListener('click', () => setMenu(!sidebar.classList.contains('open')));
+document.addEventListener('click', event => { if (!sidebar.contains(event.target) || event.target.closest('.nav-link')) setMenu(false); });
+document.addEventListener('keydown', event => { if (event.key === 'Escape') setMenu(false); });
 $('#themeToggle').addEventListener('click', () => {
 	const next = isDark() ? 'light' : 'dark';
 	document.documentElement.dataset.theme = next;
@@ -1118,12 +1129,12 @@ function renderJobs(data) {
 	const login = data.login || { state: 'idle', message: '' };
 	const waiting = login.state === 'waiting';
 	$('#connectYapp').disabled = waiting;
-	$('#connectYapp').textContent = waiting ? 'Waiting for you to sign in...' : yappReady ? 'Reconnect Yapp' : 'Connect Yapp';
+	$('#connectYapp').textContent = waiting ? 'Waiting for you to sign in…' : yappReady ? 'Reconnect Yapp' : 'Connect Yapp';
 	$('#connectCancel').hidden = !waiting;
 	const gl = data.gankLogin || { state: 'idle', message: '' };
 	const gankWaiting = gl.state === 'waiting';
 	$('#connectGank').disabled = gankWaiting;
-	$('#connectGank').textContent = gankWaiting ? 'Waiting for you to sign in...' : gank.ready ? 'Reconnect Gank' : 'Connect Gank';
+	$('#connectGank').textContent = gankWaiting ? 'Waiting for you to sign in…' : gank.ready ? 'Reconnect Gank' : 'Connect Gank';
 	$('#gankCancel').hidden = !gankWaiting;
 	if (gankWaiting || gl.state === 'error') say($('#gankMessage'), gl.message, gl.state === 'error');
 	else if (gl.state === 'done' && lastGankLogin === 'waiting') { say($('#gankMessage'), 'Connected. Reading your tiers and earnings.'); toast('Gank connected'); }
@@ -1137,7 +1148,7 @@ function renderJobs(data) {
 	const backup = data.backup || { state: 'idle', message: '', lastRun: null };
 	backupRunning = backup.state === 'running';
 	$('#backupStart').disabled = backupRunning || !(yappReady || gank.ready);
-	$('#backupStart').textContent = backupRunning ? 'Backing up...' : 'Back up now';
+	$('#backupStart').textContent = backupRunning ? 'Backing up…' : 'Back up now';
 	$('#backupStop').hidden = !backupRunning;
 	const last = backup.lastRun ? `Last backup ${new Date(backup.lastRun).toLocaleString([], { dateStyle: 'medium', timeStyle: 'short' })}.` : '';
 	say($('#backupStatus'), backupRunning ? `${backup.message}${backup.total ? ` (${backup.added} new, ${backup.skipped} already saved)` : ''}` : backup.state === 'idle' ? last : `${backup.message} ${last}`.trim(), backup.state === 'error');
@@ -1176,7 +1187,7 @@ $('#platformSwitch').addEventListener('click', event => {
 	try { localStorage.setItem('shown', JSON.stringify(shown)); } catch { /* the choice just lasts until reload */ }
 	renderCurrent();
 });
-const refreshGank = () => api('/api/gank/refresh', { method: 'POST' }).then(() => toast('Reading Gank...')).catch(error => toast(error.message, { error: true }));
+const refreshGank = () => api('/api/gank/refresh', { method: 'POST' }).then(() => toast('Reading Gank…')).catch(error => toast(error.message, { error: true }));
 $('#tierRefreshPage').addEventListener('click', () => { const m = mode(); if (m !== 'gank') refreshTiers(); if (m !== 'yapp') refreshGank(); });
 $('#gankRefresh').addEventListener('click', refreshGank);
 $('#gankCopy').addEventListener('click', async () => {

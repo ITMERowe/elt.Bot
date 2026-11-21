@@ -3,6 +3,8 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="theme-color" content="#ffffff" media="(prefers-color-scheme: light)">
+  <meta name="theme-color" content="#09090b" media="(prefers-color-scheme: dark)">
   <title>Home | elt.Bot</title>
   <script>try { var theme = localStorage.getItem('theme'); if (theme === 'light' || theme === 'dark') document.documentElement.dataset.theme = theme; } catch (e) { /* storage blocked: follow the system */ }</script>
   <link rel="icon" href="/bot.ico" type="image/x-icon">
@@ -10,9 +12,11 @@
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:FILL@0..1&display=swap">
 </head>
 <body>
+  <a class="skip-link" href="#main">Skip to content</a>
   <div class="shell">
-    <nav class="sidebar" aria-label="Main">
-      <div class="side-brand"><img class="logo" src="/bot.ico" alt=""><b class="brand">elt.Bot</b></div>
+    <nav id="sidebar" class="sidebar" aria-label="Main">
+      <div class="side-brand"><img class="logo" src="/bot.ico" alt="" width="28" height="28"><b class="brand" translate="no">elt.Bot</b></div>
+      <button id="menuButton" class="icon-button menu-button" type="button" aria-label="Menu" aria-expanded="false" aria-controls="sidebar"><span class="material-symbols-outlined" aria-hidden="true">menu</span></button>
 
       <p class="nav-group" id="navOverview">Overview</p>
       <ul class="nav" aria-labelledby="navOverview">
@@ -51,7 +55,7 @@
         <button id="newPost" type="button" class="button primary" aria-haspopup="dialog" title="Write a new post (press N)"><span class="material-symbols-outlined" aria-hidden="true">add</span>New post</button>
       </header>
 
-      <main class="views">
+      <main id="main" class="views" tabindex="-1">
         <!-- Home -->
         <section id="view-home" class="view home" aria-label="Home">
           <div class="range-bar">
@@ -118,7 +122,7 @@
           <section class="panel" aria-label="Find posts">
             <div class="panel-head"><h2>Find posts</h2></div>
             <div class="side-filters">
-              <input id="librarySearch" class="search" type="search" placeholder="Search posts" aria-label="Search backed-up posts">
+              <input id="librarySearch" class="search" type="search" name="post-search" autocomplete="off" spellcheck="false" placeholder="Search posts…" aria-label="Search backed-up posts">
               <div class="filters" role="group" aria-label="Filter by audience">
                 <button type="button" class="filter" data-filter="all" aria-pressed="true">All<span class="filter-count" data-count="all"></span></button>
                 <button type="button" class="filter" data-filter="members" aria-pressed="false">Members only<span class="filter-count" data-count="members"></span></button>
@@ -146,7 +150,7 @@
           <section class="panel fill">
             <div class="panel-head">
               <h2>Products</h2><span id="productCount" class="count" title="Products shown">0</span>
-              <input id="productSearch" class="search" type="search" placeholder="Search products" aria-label="Search backed-up products">
+              <input id="productSearch" class="search" type="search" name="product-search" autocomplete="off" spellcheck="false" placeholder="Search products…" aria-label="Search backed-up products">
             </div>
             <div class="table-head prod" aria-hidden="true"><span>Product</span><span class="num">Price</span><span class="num">Slots</span><span class="num">Sales</span><span class="num">Revenue</span></div>
             <div id="productList" class="rows"></div>

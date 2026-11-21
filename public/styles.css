@@ -8,14 +8,14 @@
 /* Yapp's colour scheme, copied from the creator dashboard (creators.yapp.ink): white page, #252525 text, #ebebeb borders,
    purple #582af0 as the primary, and its chart colours for the sources of earnings. Values Yapp does not define
    (darker pink and lighter purple for text, dark-theme green and red) are shades of its own colours. Dark theme is
-   Yapp's own .dark tokens. Muted text is Yapp's #878787, which is below 4.5:1 on white. */
+   Yapp's own .dark tokens. Muted text is a darker grey than Yapp's #878787 (5.3:1 on white). */
 :root {
   --bg: #ffffff;
   --surface: #ffffff;
   --surface-2: #f7f7f7;
   --sidebar: #ffffff;
   --ink: #252525;
-  --muted: #878787;
+  --muted: #6b6b6b;
   --line: #ebebeb;
   --line-strong: #b5b5b5;
   --accent: #582af0;
@@ -227,6 +227,18 @@ a {
 }
 .side-foot .status-line {
   flex: 1;
+}
+/* Wide sidebar: status on the first row, the two buttons together on the second, never one button alone. */
+@media (min-width: 1101px) {
+  .side-foot::after {
+    content: "";
+    order: 1;
+    flex-basis: 100%;
+    height: 0;
+  }
+  .side-foot .icon-button {
+    order: 2;
+  }
 }
 .status-line {
   display: flex;
@@ -1088,6 +1100,12 @@ button.chip {
 .empty b {
   color: var(--ink);
   font-size: 14px;
+}
+.rows > .empty:only-child,
+.log > .empty:only-child {
+  align-items: center;
+  margin: auto;
+  text-align: center;
 }
 .pager .button {
   min-width: 76px;
@@ -2521,7 +2539,47 @@ input[type="number"] {
   }
 }
 
-/* Too small for one screen: stack everything and let the page scroll. */
+.menu-button {
+  display: none;
+}
+.skip-link {
+  position: absolute;
+  top: 8px;
+  left: 8px;
+  z-index: 50;
+  padding: 8px 14px;
+  border-radius: 8px;
+  background: var(--accent);
+  color: var(--accent-ink);
+  font-weight: 600;
+  text-decoration: none;
+  transform: translateY(-200%);
+}
+.skip-link:focus-visible {
+  transform: none;
+}
+.views:focus-visible {
+  outline: none; /* main is focused by the skip link, not a control */
+}
+h1,
+h2,
+h3 {
+  text-wrap: balance;
+}
+a,
+button,
+input,
+select,
+textarea,
+[role="button"] {
+  touch-action: manipulation;
+}
+.dialog,
+.sidebar.open {
+  overscroll-behavior: contain;
+}
+/* Too small for one screen: stack everything and let the page scroll. The sidebar becomes a top bar with a menu button
+   that opens the full sidebar as a drawer over the page. */
 @media (max-width: 899px), (max-height: 539px) {
   html,
   body {
@@ -2536,31 +2594,92 @@ input[type="number"] {
   }
   .sidebar {
     flex-direction: row;
-    flex-wrap: wrap;
     align-items: center;
-    gap: 6px;
     padding: 8px 12px;
     border-right: 0;
     border-bottom: 1px solid var(--line);
   }
   .side-brand {
-    padding: 0 8px 0 0;
+    flex: 1;
+    justify-content: flex-start;
+    padding: 0;
   }
-  .nav-group {
-    display: none;
-  }
-  .nav {
-    display: flex;
-    flex-wrap: wrap;
-  }
-  .nav-text {
+  .brand {
     display: inline;
   }
-  .side-foot {
-    margin: 0 0 0 auto;
-    padding: 0;
-    border: 0;
+  .menu-button {
+    display: inline-grid;
+  }
+  .sidebar .nav-group,
+  .sidebar .nav,
+  .sidebar .side-foot {
+    display: none;
+  }
+  .sidebar.open {
+    position: fixed;
+    z-index: 30;
+    inset: 0 auto 0 0;
+    flex-direction: column;
+    align-items: stretch;
+    width: min(280px, 85vw);
+    padding: 14px 12px;
+    overflow-y: auto;
+    border-right: 1px solid var(--line);
+    box-shadow: 0 0 0 100vmax #00000066;
+  }
+  .sidebar.open .side-brand {
+    flex: none;
+    padding: 2px 10px 6px;
+  }
+  .sidebar.open .menu-button {
+    position: absolute;
+    top: 10px;
+    right: 10px;
+  }
+  .sidebar.open .nav-group {
+    display: block;
+  }
+  .sidebar.open .nav {
+    display: grid;
+  }
+  .sidebar.open .nav-text,
+  .sidebar.open .nav-count {
+    display: inline;
+  }
+  .sidebar.open .nav-link {
+    justify-content: flex-start;
+    padding: 10px;
+  }
+  .sidebar.open .side-foot {
+    display: flex;
     flex-direction: row;
+    flex-wrap: wrap;
+    justify-content: flex-start;
+    margin-top: auto;
+    padding: 12px 8px 0;
+    border-top: 1px solid var(--line);
+  }
+  .sidebar.open .side-foot::after {
+    content: "";
+    order: 1;
+    flex-basis: 100%;
+    height: 0;
+  }
+  .sidebar.open .side-foot .icon-button {
+    order: 2;
+  }
+  /* the 1100px rule turns the login chip into a dot; in the drawer it is a labelled chip again */
+  .sidebar.open .side-foot .chip {
+    width: auto;
+    height: auto;
+    padding: 2px 9px;
+    font-size: 11px;
+  }
+  .sidebar.open .side-foot .chip.good {
+    background: var(--good-soft);
+  }
+  .sidebar.open .side-foot .chip.warn {
+    background: var(--warn-soft);
   }
   .content {
     display: block;
