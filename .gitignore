@@ -1,3 +1,15 @@
 node_modules/
+dist/
 .env
-data/state.json
+.claude/
+skills-lock.json
+HANDOFF.md
+
+# Yapp hub: local backups, drafts, sessions and caches
+Content/
+Outbox/
+data/
+
+# Parked Ganknow/Discord bot: its state, thumbnails and debug dumps
+legacy/ganknow-discord/data/
+legacy/ganknow-discord/tmp/

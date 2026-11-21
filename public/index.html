@@ -3,182 +3,376 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>elt.Bot — Channel Assistant</title>
+  <title>Home | elt.Bot</title>
+  <script>try { var theme = localStorage.getItem('theme'); if (theme === 'light' || theme === 'dark') document.documentElement.dataset.theme = theme; } catch (e) { /* storage blocked: follow the system */ }</script>
   <link rel="icon" href="/bot.ico" type="image/x-icon">
   <link rel="stylesheet" href="/styles.css">
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:FILL@0..1&display=swap">
-<base target="_blank">
 </head>
 <body>
-  <header class="topbar">
-    <img class="logo" src="/bot.ico" alt="elt.Bot">
-    <div class="brand">
-      <b>elt.Bot</b>
-      <span>CHANNEL ASSISTANT</span>
-    </div>
-    <div class="crumb">CHANNEL&nbsp;/&nbsp;<b id="creatorNameCrumb">CREATOR</b></div>
-    <div class="top-right">
-      <div class="online">
-        <span id="connectionDot" class="dot"></span>
-        <span id="connectionText">Connecting</span>
-      </div>
-      <div id="clock" class="clock mono"></div>
-      <button id="settingsButton" class="header-settings" aria-label="Open creator settings" title="Creator settings"><span class="material-symbols-outlined">settings</span></button>
-      <button id="exitButton" class="header-exit" aria-label="Close dashboard" title="Close dashboard"><span class="material-symbols-outlined">close</span></button>
-    </div>
-  </header>
+  <div class="shell">
+    <nav class="sidebar" aria-label="Main">
+      <div class="side-brand"><img class="logo" src="/bot.ico" alt=""><b class="brand">elt.Bot</b></div>
 
-  <main>
-    <section class="hero">
-      <div>
-        <p class="eyebrow">CHANNEL / <span id="creatorNameEyebrow">CREATOR</span></p>
-        <h1>Your channel,<br><em>taken care of quietly.</em></h1>
-        <p>elt.Bot keeps an eye on the feed and shares new posts for you. Nothing goes out unless you say so — older posts can be caught up without announcing each one.</p>
-      </div>
-      <div class="bars" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><i></i></div>
-    </section>
+      <p class="nav-group" id="navOverview">Overview</p>
+      <ul class="nav" aria-labelledby="navOverview">
+        <li><a class="nav-link" href="#home" data-view="home"><span class="material-symbols-outlined" aria-hidden="true">home</span><span class="nav-text">Home</span></a></li>
+        <li><a class="nav-link" href="#posts" data-view="posts"><span class="material-symbols-outlined" aria-hidden="true">article</span><span class="nav-text">Posts</span></a></li>
+        <li><a class="nav-link" href="#products" data-view="products" aria-label="Products" title="Products"><span class="material-symbols-outlined" aria-hidden="true">shopping_bag</span><span class="nav-text">Products</span></a></li>
+        <li><a class="nav-link" href="#schedule" data-view="schedule"><span class="material-symbols-outlined" aria-hidden="true">calendar_month</span><span class="nav-text">Schedule</span><span id="navScheduleCount" class="nav-count" hidden></span></a></li>
+      </ul>
 
-    <section class="stats" aria-label="At a glance">
-      <div class="stat">
-        <div class="stat-icon">#</div>
-        <div>
-          <div class="label">POSTS TRACKED</div>
-          <div id="seenCount" class="value">--</div>
-        </div>
-      </div>
-      <div class="stat">
-        <div class="stat-icon">&gt;</div>
-        <div>
-          <div class="label">LAST PUBLISHED</div>
-          <div id="lastSent" class="value">--</div>
-        </div>
-      </div>
-      <div class="stat">
-        <div class="stat-icon lime">R</div>
-        <div>
-          <div class="label">CHECKS EVERY</div>
-          <div id="pollInterval" class="value"><span id="pollIntervalValue">--</span> <small id="pollState"></small></div>
-        </div>
-      </div>
-    </section>
+      <p class="nav-group" id="navAudience">Audience</p>
+      <ul class="nav" aria-labelledby="navAudience">
+        <li><a class="nav-link" href="#members" data-view="members"><span class="material-symbols-outlined" aria-hidden="true">workspace_premium</span><span class="nav-text">Members</span></a></li>
+      </ul>
 
-    <section class="main-grid">
-      <section class="card operations">
-        <div class="card-head">
-          <div>
-            <div class="kicker">QUICK ACTIONS</div>
-            <h2>What would you like to do?</h2>
-          </div>
-          <span id="jobBadge" class="status idle">IDLE</span>
-        </div>
+      <p class="nav-group" id="navSystem">System</p>
+      <ul class="nav" aria-labelledby="navSystem">
+        <li><a class="nav-link" href="#activity" data-view="activity"><span class="material-symbols-outlined" aria-hidden="true">receipt_long</span><span class="nav-text">Activity</span></a></li>
+        <li><a class="nav-link" href="#settings" data-view="settings"><span class="material-symbols-outlined" aria-hidden="true">settings</span><span class="nav-text">Settings</span></a></li>
+      </ul>
 
-        <div class="controls polling-control">
-          <div class="control-row">
-            <div>
-              <b>Auto-sharing</b>
-              <span>Let elt.Bot check the feed and share new posts on its own</span>
+      <div class="side-foot">
+        <a id="sessionState" class="chip warn" href="#settings" title="Yapp login">Checking Yapp</a>
+        <span class="status-line"><span id="connectionDot" class="dot"></span><span id="connectionText" class="nav-text">Connecting</span></span>
+        <button id="themeToggle" class="icon-button" type="button" aria-label="Switch to light mode" title="Switch theme"><span id="themeIcon" class="material-symbols-outlined" aria-hidden="true">light_mode</span></button>
+        <button id="exitButton" class="icon-button" type="button" aria-label="Close dashboard" title="Close dashboard"><span class="material-symbols-outlined" aria-hidden="true">power_settings_new</span></button>
+      </div>
+    </nav>
+
+    <div class="content">
+      <header class="page-head">
+        <h1 id="pageTitle">Home</h1>
+        <div id="platformSwitch" class="platform-switch" role="group" aria-label="Show data from" hidden>
+          <button type="button" data-platform="yapp" aria-pressed="true">Yapp</button>
+          <button type="button" data-platform="gank" aria-pressed="false">Gank</button>
+        </div>
+        <button id="newPost" type="button" class="button primary" aria-haspopup="dialog" title="Write a new post (press N)"><span class="material-symbols-outlined" aria-hidden="true">add</span>New post</button>
+      </header>
+
+      <main class="views">
+        <!-- Home -->
+        <section id="view-home" class="view home" aria-label="Home">
+          <div class="range-bar">
+            <div id="rangePresets" class="range-presets" role="group" aria-label="Period">
+              <button type="button" data-range="month" aria-pressed="true">This month</button>
+              <button type="button" data-range="lastmonth" aria-pressed="false">Last month</button>
+              <button type="button" data-range="30" aria-pressed="false">Last 30 days</button>
+              <button type="button" data-range="90" aria-pressed="false">Last 90 days</button>
+              <button type="button" data-range="year" aria-pressed="false">This year</button>
+              <button type="button" data-range="all" aria-pressed="false">All time</button>
             </div>
-            <div class="control-action">
-              <span id="pollToggleLabel" class="toggle-label">OFF</span>
-              <button id="monitorButton" class="switch" data-job="monitor" aria-label="Turn auto-sharing on or off"><span></span></button>
+            <div class="range-custom-wrap">
+              <button id="rangeButton" type="button" class="select-button range-button" aria-haspopup="dialog" aria-expanded="false" aria-label="Pick a custom period">
+                <span class="material-symbols-outlined" aria-hidden="true">date_range</span>
+                <span id="rangeText"></span>
+                <span class="material-symbols-outlined chevron" aria-hidden="true">expand_more</span>
+              </button>
+              <div id="rangePop" class="when-pop" role="dialog" aria-label="Pick a period" hidden>
+                <div class="when-nav">
+                  <button id="rangePrev" type="button" class="icon-button small" aria-label="Previous month"><span class="material-symbols-outlined" aria-hidden="true">chevron_left</span></button>
+                  <b id="rangeMonth" aria-live="polite"></b>
+                  <button id="rangeNext" type="button" class="icon-button small" aria-label="Next month"><span class="material-symbols-outlined" aria-hidden="true">chevron_right</span></button>
+                </div>
+                <div id="rangeGrid" class="when-grid"></div>
+                <p id="rangeHint" class="hint note"></p>
+                <div class="when-time">
+                  <button id="rangeCancel" type="button" class="button small">Cancel</button>
+                  <button id="rangeApply" type="button" class="button small primary" disabled>Done</button>
+                </div>
+              </div>
             </div>
           </div>
-        </div>
 
-        <div class="operation-grid">
-          <button class="operation hot" data-job="update">
-            <span class="operation-icon">&gt;</span>
-            <span><b>Check for new posts</b><small>See what&rsquo;s new on the feed</small></span>
-            <strong>run &gt;</strong>
-          </button>
-          <button class="operation" data-job="send">
-            <span class="operation-icon">&gt;</span>
-            <span><b>Publish new posts</b><small>Share everything that&rsquo;s waiting</small></span>
-            <strong>run &gt;</strong>
-          </button>
-        </div>
-
-        <div class="operations-foot">
-          <span>Waiting to publish <b id="queueCount">--</b></span>
-          <span>Last published <b id="lastSentFoot">--</b></span>
-          <span>Channel <b>localhost</b></span>
-        </div>
-      </section>
-
-      <section class="card maintenance">
-        <div class="card-head">
-          <div>
-            <div class="kicker">HOUSEKEEPING</div>
-            <h2>Keeping things tidy</h2>
+          <div class="home-main">
+            <div class="home-side">
+              <div class="kpis">
+                <article class="kpi"><span id="kpiRevenueLabel" class="kpi-label">Revenue this month</span><b id="kpiRevenue" class="kpi-value">-</b><span id="kpiRevenueNote" class="note">As shown in Yapp Analytics</span></article>
+                <article class="kpi"><span class="kpi-label">Memberships</span><b id="kpiMemberships" class="kpi-value">-</b><span id="kpiMembershipsNote" class="note">Earned from your tiers</span></article>
+                <article class="kpi"><span class="kpi-label">Pay per view</span><b id="kpiPpv" class="kpi-value">-</b><span id="kpiPpvNote" class="note">Posts unlocked</span></article>
+                <article class="kpi"><span class="kpi-label">Products</span><b id="kpiProducts" class="kpi-value">-</b><span id="kpiProductsNote" class="note">Shop sales</span></article>
+                <article class="kpi"><span id="kpiMembersLabel" class="kpi-label">Active members</span><b id="kpiMembers" class="kpi-value">0</b><span id="kpiMembersNote" class="note">Across your tiers</span></article>
+                <article class="kpi"><span id="kpiScheduledLabel" class="kpi-label">Scheduled</span><b id="kpiScheduled" class="kpi-value">0</b><span id="kpiScheduledNote" class="note">Nothing scheduled</span></article>
+              </div>
+              <section class="panel" aria-labelledby="earnTitle">
+                <div class="panel-head"><h2 id="earnTitle">Earnings by month</h2><span id="rateNote" class="note" hidden></span><button id="earningsRefresh" type="button" class="link-button" title="Read your earnings from Yapp again">Refresh</button></div>
+                <div id="earningsChart" class="chart"></div>
+              </section>
+              <section class="panel" aria-labelledby="nextTitle">
+                <div class="panel-head"><h2 id="nextTitle">Up next</h2><a class="link-button" href="#schedule">See all</a></div>
+                <div id="homeNext" class="rows"></div>
+              </section>
+            </div>
+            <section class="panel" aria-labelledby="perfTitle">
+              <div class="panel-head"><h2 id="perfTitle">Library</h2><a class="link-button" href="#posts">See all</a></div>
+              <div class="table-head cols-2" aria-hidden="true"><span>Post</span><span>Posted on</span></div>
+              <div id="homePerformance" class="rows"></div>
+              <div class="panel-foot"><span id="homeLibraryCount" class="note"></span><span class="note legend-on" aria-hidden="true">Y = Yapp · G = Gank</span></div>
+            </section>
           </div>
-        </div>
-        <div class="maintenance-actions">
-          <button class="operation" data-job="backfill">
-            <span class="operation-icon">R</span>
-            <span><b>Catch up quietly</b><small>Share older posts without announcements</small></span>
-            <strong>run &gt;</strong>
-          </button>
-          <button id="initialButton" class="operation maintenance-danger" data-job="initial">
-            <span class="operation-icon">!</span>
-            <span><b>Start over</b><small>Clear memory and re-scan the feed</small></span>
-            <strong>run &gt;</strong>
-          </button>
-        </div>
-      </section>
+        </section>
 
-      <section class="card log-card">
-        <div class="log-head">
-          <div>
-            <div class="kicker">RECENT ACTIVITY</div>
-            <h2>What elt.Bot has been up to</h2>
-          </div>
-          <button id="clearLog" class="clear" title="Clear this list">CLEAR</button>
-        </div>
-        <div id="log" class="log-body mono">
-          <div class="empty-log">All quiet for now — activity will show up here.</div>
-        </div>
-        <div class="log-foot mono">
-          <span class="live"><span class="pulse"></span>LIVE</span>
-          <span>elt.Bot is <b id="botState">idle</b></span>
-          <span>posts seen <b id="logPostCount">--</b></span>
-          <span class="next">checks every <b id="logInterval">--</b></span>
-        </div>
-      </section>
-    </section>
+        <!-- Posts -->
+        <section id="view-posts" class="view posts" aria-label="Posts" hidden>
+          <section class="panel" aria-label="Find posts">
+            <div class="panel-head"><h2>Find posts</h2></div>
+            <div class="side-filters">
+              <input id="librarySearch" class="search" type="search" placeholder="Search posts" aria-label="Search backed-up posts">
+              <div class="filters" role="group" aria-label="Filter by audience">
+                <button type="button" class="filter" data-filter="all" aria-pressed="true">All<span class="filter-count" data-count="all"></span></button>
+                <button type="button" class="filter" data-filter="members" aria-pressed="false">Members only<span class="filter-count" data-count="members"></span></button>
+                <button type="button" class="filter" data-filter="ppv" aria-pressed="false">Pay per view<span class="filter-count" data-count="ppv"></span></button>
+                <button type="button" class="filter" data-filter="public" aria-pressed="false">Public<span class="filter-count" data-count="public"></span></button>
+                <button type="button" class="filter" data-filter="yapp-only" aria-pressed="false" hidden>Only on Yapp<span class="filter-count" data-count="yapp-only"></span></button>
+                <button type="button" class="filter" data-filter="gank-only" aria-pressed="false" hidden>Only on Gank<span class="filter-count" data-count="gank-only"></span></button>
+                <button type="button" class="filter" data-filter="review" aria-pressed="false" hidden title="Gank posts that could be one of several saved posts">Check match<span class="filter-count" data-count="review"></span></button>
+                <button type="button" class="filter" data-filter="removed" aria-pressed="false" title="Posts you deleted on Yapp. Your backup still has them.">Removed on Yapp<span class="filter-count" data-count="removed"></span></button>
+              </div>
+              <p id="libraryHint" class="note"></p>
+              <button id="moveRemoved" type="button" class="button small" hidden title="Moves the posts you deleted on Yapp into Content/removed. Nothing is deleted."></button>
+            </div>
+          </section>
+          <section class="panel fill">
+            <div class="panel-head"><h2>Posts</h2><span id="libraryCount" class="count" title="Posts shown">0</span></div>
+            <div class="table-head wide" aria-hidden="true"><span>Post</span><span>Date</span><span class="num">Sales</span><span class="num">Revenue</span></div>
+            <div id="libraryList" class="rows"></div>
+            <div class="panel-foot pager"><span id="libraryRange" class="grow-space"></span><button id="libraryPrev" type="button" class="button small">Previous</button><button id="libraryNext" type="button" class="button small">Next</button></div>
+          </section>
+        </section>
 
-    <aside class="posts-sidebar" aria-label="Stored posts">
-      <div class="posts-head"><div><div class="kicker">STORED POSTS</div><h2>Feed archive</h2></div><span id="postsCount" class="posts-count">--</span></div>
-      <div id="postsList" class="posts-list"><div class="empty-posts">No stored posts.</div></div>
-    </aside>
+        <!-- Products -->
+        <section id="view-products" class="view" aria-label="Products" hidden>
+          <section class="panel fill">
+            <div class="panel-head">
+              <h2>Products</h2><span id="productCount" class="count" title="Products shown">0</span>
+              <input id="productSearch" class="search" type="search" placeholder="Search products" aria-label="Search backed-up products">
+            </div>
+            <div class="table-head prod" aria-hidden="true"><span>Product</span><span class="num">Price</span><span class="num">Slots</span><span class="num">Sales</span><span class="num">Revenue</span></div>
+            <div id="productList" class="rows"></div>
+            <div class="panel-foot pager"><span id="productRange" class="grow-space"></span><button id="productPrev" type="button" class="button small">Previous</button><button id="productNext" type="button" class="button small">Next</button></div>
+          </section>
+        </section>
 
-    <footer class="footer">
-      <span id="creatorUrl" class="url">--</span>
-      <span class="badge">LOCALHOST ONLY</span>
-      <span>Port 4173</span>
-      <span class="hint">Auto-sharing stays off until you turn it on. Quiet catch-ups never announce.</span>
-    </footer>
-  </main>
+        <!-- Schedule -->
+        <section id="view-schedule" class="view schedule" aria-label="Schedule" hidden>
+          <section class="panel" aria-labelledby="calTitle">
+            <div class="panel-head">
+              <h2 id="calTitle">Calendar</h2>
+              <button id="calToday" type="button" class="button small">Today</button>
+              <button id="calPrev" type="button" class="icon-button small" aria-label="Previous month"><span class="material-symbols-outlined" aria-hidden="true">chevron_left</span></button>
+              <button id="calNext" type="button" class="icon-button small" aria-label="Next month"><span class="material-symbols-outlined" aria-hidden="true">chevron_right</span></button>
+            </div>
+            <div class="calendar" id="calendar"></div>
+          </section>
+          <section class="panel" aria-labelledby="queueTitle">
+            <div class="panel-head"><h2 id="queueTitle">Queue</h2><span id="queueCount" class="count">0</span><button id="clearDay" type="button" class="link-button" hidden>Show all</button></div>
+            <div id="queueList" class="rows"></div>
+            <div class="panel-foot pager"><span id="queueRange"></span><span class="grow-space">Yapp publishes scheduled posts itself. To cancel one, <a href="https://creators.yapp.ink/feeds" target="_blank" rel="noopener">open Yapp</a> and use the Scheduled tab.</span><button id="queuePrev" type="button" class="button small">Previous</button><button id="queueNext" type="button" class="button small">Next</button></div>
+          </section>
+        </section>
 
-  <div id="settingsModal" class="settings-modal" hidden>
-    <div class="settings-dialog" role="dialog" aria-modal="true" aria-labelledby="settingsTitle">
-      <div class="settings-dialog-head">
-        <div>
-          <div class="kicker">CREATOR SETTINGS</div>
-          <h2 id="settingsTitle">Feed identity</h2>
-        </div>
-        <button id="closeSettingsButton" class="settings-close" aria-label="Close creator settings" title="Close creator settings"><span class="material-symbols-outlined">close</span></button>
-      </div>
-      <p class="settings-description">Change the creator feed used by fetch and publish jobs.</p>
-      <form id="creatorSettingsForm" class="settings-form">
-        <label>Creator feed URL<input id="creatorUrlInput" name="creatorUrl" type="url" required placeholder="https://ganknow.com/creator"></label>
-        <label>Display name<input id="creatorNameInput" name="creatorName" type="text" placeholder="Optional"></label>
-        <div class="settings-actions">
-          <button type="button" id="cancelSettingsButton" class="settings-cancel">Cancel</button>
-          <button type="submit" class="settings-save">Save settings</button>
-        </div>
-        <span id="settingsMessage" role="status"></span>
-      </form>
+        <!-- Members -->
+        <section id="view-members" class="view" aria-label="Members" hidden>
+          <section class="panel fill">
+            <div class="panel-head"><h2>Membership tiers</h2><span id="tierFetched" class="note"></span><button id="tierRefreshPage" type="button" class="button small">Refresh tiers</button></div>
+            <div id="tierCards" class="tier-cards"></div>
+          </section>
+        </section>
+
+        <!-- Activity -->
+        <section id="view-activity" class="view" aria-label="Activity" hidden>
+          <section class="panel fill">
+            <div class="panel-head"><h2>Activity</h2><span class="state"><span id="botState">idle</span></span><button id="clearLog" class="link-button" type="button" title="Clear this list">Clear</button></div>
+            <div id="log" class="log mono" role="log"><p class="empty">No activity yet.</p></div>
+          </section>
+        </section>
+
+        <!-- Settings -->
+        <section id="view-settings" class="view settings" aria-label="Settings" hidden>
+          <section class="panel" aria-labelledby="loginTitle">
+            <div class="panel-head"><h2 id="loginTitle">Yapp login</h2><span id="loginChip" class="chip warn">Needs login</span></div>
+            <div class="panel-body">
+              <p id="sessionText">Sign in to Yapp once. After that the app loads your tiers, backs up your posts and posts for you.</p>
+              <div class="button-row">
+                <button id="connectYapp" type="button" class="button primary">Connect Yapp</button>
+                <button id="connectCancel" type="button" class="button" hidden>Cancel</button>
+              </div>
+              <p id="sessionMessage" role="status"></p>
+              <p class="note">A Yapp window opens and you sign in there with your email; the app never sees your password. Only the session is kept, on this computer in data/sessions. Signing out of Yapp ends it.</p>
+              <details class="more">
+                <summary>Sign in with Google instead</summary>
+                <p class="note">Google refuses sign-in inside this app's window, so use your own browser: open creators.yapp.ink/feeds signed in, run the session script in the console, and upload the yapp.json it saves.</p>
+                <div class="button-row">
+                  <button id="sessionCopy" type="button" class="button small">Copy session script</button>
+                  <label class="button small file-button">Upload yapp.json<input id="sessionFile" type="file" accept=".json,application/json"></label>
+                </div>
+              </details>
+            </div>
+          </section>
+          <section class="panel" aria-labelledby="gankTitle">
+            <div class="panel-head"><h2 id="gankTitle">Gank login</h2><span id="gankChip" class="chip warn">Needs login</span></div>
+            <div class="panel-body">
+              <p id="gankText">Connect Gank to see your tiers and earnings next to Yapp's. The login is read from your own signed-in Gank page, so Gank's region block on your public page does not matter.</p>
+              <ol class="how">
+                <li>Open ganknow.com in your browser and sign in.</li>
+                <li>Copy the Gank session script, run it in the browser console, and keep the gank.json file it downloads.</li>
+                <li>Upload that file here.</li>
+              </ol>
+              <div class="button-row">
+                <button id="gankCopy" type="button" class="button">Copy Gank session script</button>
+                <label class="button file-button">Upload gank.json<input id="gankFile" type="file" accept=".json,application/json"></label>
+                <button id="gankRefresh" type="button" class="button" hidden>Refresh now</button>
+              </div>
+              <p id="gankMessage" role="status"></p>
+              <p class="note">The file lets this app read your Gank account. It stays on this computer in data/sessions and lasts about a year. Signing out of Gank or changing your password ends it.</p>
+            </div>
+          </section>
+          <section class="panel" aria-labelledby="backupTitle">
+            <div class="panel-head"><h2 id="backupTitle">Back up your Yapp posts</h2><span id="backupChip" class="chip plain">0 backed up</span></div>
+            <div class="panel-body">
+              <p id="backupText">Saves every post with its media and details (audience, tiers, price, dates, sales) into the Content folder, from Yapp and from Gank. A post on both platforms is saved once, with a record for each; photos and videos with the same size are not saved twice. Posts already saved are skipped, so run it whenever you want to catch up.</p>
+              <div class="button-row">
+                <button id="backupStart" type="button" class="button primary">Back up now</button>
+                <button id="backupStop" type="button" class="button" hidden>Stop</button>
+              </div>
+              <p id="backupStatus" role="status"></p>
+              <p id="backupLegacy" class="note" hidden></p>
+              <details class="more">
+                <summary>Back up from your own browser instead</summary>
+                <p class="note">Open creators.yapp.ink/feeds signed in, run the backup script, press the green button, and unzip every file it downloads into Content. This version does not skip posts you already have.</p>
+                <div class="button-row">
+                  <button id="yappCopy" type="button" class="button small">Copy backup script</button>
+                  <a id="yappBookmarklet" class="button small" href="#" draggable="true" title="Drag this to your bookmarks bar, then click it on creators.yapp.ink/feeds">Bookmark</a>
+                </div>
+              </details>
+            </div>
+          </section>
+        </section>
+      </main>
     </div>
+  </div>
+
+  <dialog id="postDialog" class="dialog post-dialog" aria-labelledby="postDialogTitle">
+    <div class="panel-head">
+      <h2 id="postDialogTitle">Post</h2>
+      <button id="closePost" type="button" class="icon-button" aria-label="Close" title="Close"><span class="material-symbols-outlined" aria-hidden="true">close</span></button>
+    </div>
+    <div id="postDialogBody" class="post-body"></div>
+  </dialog>
+
+  <dialog id="composerDialog" class="dialog composer-dialog" aria-labelledby="composerTitle">
+    <div class="panel-head">
+      <h2 id="composerTitle">Create a post</h2>
+      <button id="closeComposer" type="button" class="icon-button" aria-label="Close, your draft is kept" title="Close. Your draft is kept."><span class="material-symbols-outlined" aria-hidden="true">close</span></button>
+    </div>
+
+    <form id="postForm" class="composer-form" novalidate>
+      <p id="loginNote" class="notice-line" hidden>Yapp is not connected yet. <a href="#settings" id="loginFromComposer">Connect Yapp</a></p>
+      <div class="composer-grid">
+        <div class="composer-main">
+          <div class="field caption">
+            <textarea id="postCaption" maxlength="5000" placeholder="Write your post. The first line is the title." aria-label="Post content"></textarea>
+            <span id="captionCount" class="note caption-count">0 / 5,000</span>
+          </div>
+          <div id="media" class="media" aria-label="Photos and videos on this post"></div>
+          <div class="upload-foot">
+            <input id="postFiles" type="file" multiple accept="image/*,video/*" hidden>
+            <span id="fileCount" class="note">No files</span>
+            <button id="clearFiles" type="button" class="link-button" hidden>Clear</button>
+          </div>
+        </div>
+
+        <aside class="composer-side">
+          <section class="side-card">
+            <h3 id="audienceLabel" class="side-title">Who can see this?</h3>
+            <div class="select">
+              <button id="audienceButton" type="button" class="select-button" aria-haspopup="listbox" aria-expanded="false" aria-labelledby="audienceLabel audienceValue">
+                <span id="audienceIcon" class="material-symbols-outlined" aria-hidden="true">favorite</span>
+                <span id="audienceValue">Members only</span>
+                <span class="material-symbols-outlined chevron" aria-hidden="true">expand_more</span>
+              </button>
+              <div id="audienceMenu" class="select-menu" role="listbox" aria-labelledby="audienceLabel" hidden>
+                <button type="button" role="option" data-value="public"><span class="material-symbols-outlined" aria-hidden="true">public</span><span><b>Public</b><small>Visible to everyone on Yapp</small></span></button>
+                <button type="button" role="option" data-value="members"><span class="material-symbols-outlined" aria-hidden="true">favorite</span><span><b>Members only</b><small>Visible to the tiers you pick</small></span></button>
+                <button type="button" role="option" data-value="ppv"><span class="material-symbols-outlined" aria-hidden="true">image</span><span><b>Pay per view</b><small>Unlocked with a one-time payment</small></span></button>
+              </div>
+            </div>
+            <p id="audienceHint" class="note hint"></p>
+            <div hidden>
+              <input type="radio" name="visibility" value="members" checked>
+              <input type="radio" name="visibility" value="ppv">
+              <input type="radio" name="visibility" value="public">
+              <input type="radio" name="when" value="now" checked>
+              <input type="radio" name="when" value="schedule">
+            </div>
+            <div class="detail">
+              <div id="tierBox" class="tiers">
+                <div class="tier-head"><span id="tierLabel" class="field-label">Tiers that can see it</span><button id="tierRefresh" type="button" class="link-button js-refresh-tiers" title="Read your tiers from Yapp again">Refresh</button></div>
+                <div class="select">
+                  <button id="tierButton" type="button" class="select-button" aria-haspopup="true" aria-expanded="false" aria-labelledby="tierLabel tierValue">
+                    <span id="tierValue">All tiers</span>
+                    <span class="material-symbols-outlined chevron" aria-hidden="true">expand_more</span>
+                  </button>
+                  <div id="tierList" class="select-menu tier-menu" role="group" aria-labelledby="tierLabel" hidden></div>
+                </div>
+                <span id="tierNote" role="status"></span>
+              </div>
+              <label id="priceBox" class="price" hidden>
+                <span class="prefix">Rp</span>
+                <input id="postPrice" type="number" min="1" step="1" inputmode="numeric" placeholder="25000" aria-label="Price in rupiah">
+                <span class="note">Yapp's docs list a minimum of Rp20,000. Your account may differ.</span>
+              </label>
+            </div>
+          </section>
+
+          <section class="side-card">
+            <div class="side-row">
+              <label for="scheduleSwitch" class="side-title">Schedule post</label>
+              <input id="scheduleSwitch" class="switch" type="checkbox" role="switch">
+            </div>
+            <div id="whenBox" class="when-box" hidden>
+              <button id="whenButton" type="button" class="select-button" aria-haspopup="dialog" aria-expanded="false" aria-label="Publish date and time, your local time">
+                <span class="material-symbols-outlined" aria-hidden="true">event</span>
+                <span id="whenValue" class="placeholder">Pick date and time</span>
+                <span class="material-symbols-outlined chevron" aria-hidden="true">expand_more</span>
+              </button>
+              <div id="whenPop" class="when-pop" role="dialog" aria-label="Pick date and time" hidden>
+                <div class="when-nav">
+                  <button id="whenPrev" type="button" class="icon-button small" aria-label="Previous month"><span class="material-symbols-outlined" aria-hidden="true">chevron_left</span></button>
+                  <b id="whenMonth" aria-live="polite"></b>
+                  <button id="whenNext" type="button" class="icon-button small" aria-label="Next month"><span class="material-symbols-outlined" aria-hidden="true">chevron_right</span></button>
+                </div>
+                <div id="whenGrid" class="when-grid"></div>
+                <div class="when-time">
+                  <span class="field-label" id="whenTimeLabel">Time</span>
+                  <select id="whenHour" aria-labelledby="whenTimeLabel" aria-label="Hour"></select>
+                  <span aria-hidden="true">:</span>
+                  <select id="whenMinute" aria-label="Minute"></select>
+                  <button id="whenDone" type="button" class="button small primary">Done</button>
+                </div>
+                <p id="whenHint" class="note hint">Earliest is 10 minutes from now.</p>
+              </div>
+              <input id="postWhen" type="hidden">
+            </div>
+            <p id="scheduleNote" class="note hint" hidden>Yapp publishes it for you, even if this app is closed.</p>
+          </section>
+
+          <div class="side-actions">
+            <p id="postMessage" role="status"></p>
+            <button id="postLive" type="submit" class="button primary publish">Publish</button>
+            <button id="postPreview" type="button" class="button" title="Checks the post and posts nothing">Preview</button>
+            <p class="note hint">Preview checks your post and sends nothing.</p>
+          </div>
+        </aside>
+      </div>
+    </form>
+  </dialog>
+
+  <div id="toast" class="toast" hidden>
+    <span id="toastText" role="status"></span>
+    <button id="toastAction" type="button" class="link-button" hidden>Edit post</button>
+    <button id="toastClose" type="button" class="link-button" aria-label="Dismiss">Dismiss</button>
   </div>
 
   <script src="/app.js"></script>

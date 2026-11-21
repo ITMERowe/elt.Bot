@@ -1,0 +1,231 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>elt.Bot — Channel Assistant</title>
+  <link rel="icon" href="/bot.ico" type="image/x-icon">
+  <link rel="stylesheet" href="/styles.css">
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:FILL@0..1&display=swap">
+<base target="_blank">
+</head>
+<body>
+  <header class="topbar">
+    <img class="logo" src="/bot.ico" alt="elt.Bot">
+    <div class="brand">
+      <b>elt.Bot</b>
+      <span>Channel assistant</span>
+    </div>
+    <div class="crumb">Channel <b id="creatorNameCrumb">Creator</b></div>
+    <div class="top-right">
+      <div class="online">
+        <span id="connectionDot" class="dot"></span>
+        <span id="connectionText">Connecting</span>
+      </div>
+      <div id="clock" class="clock mono"></div>
+      <button id="settingsButton" class="icon-button" aria-label="Open creator settings" title="Creator settings"><span class="material-symbols-outlined">settings</span></button>
+      <button id="exitButton" class="icon-button danger" aria-label="Close dashboard" title="Close dashboard"><span class="material-symbols-outlined">power_settings_new</span></button>
+    </div>
+  </header>
+
+  <main>
+    <section class="overview">
+      <div class="overview-copy">
+        <p class="eyebrow">Channel / <span id="creatorNameEyebrow">Creator</span></p>
+        <h1>Your channel, <em>taken care of quietly.</em></h1>
+        <p>elt.Bot keeps an eye on the feed and shares new posts for you. Nothing goes out unless you say so, and older posts can be caught up without announcing each one.</p>
+      </div>
+
+      <div class="card autopilot">
+        <div class="control-row">
+          <div>
+            <div class="kicker">Auto-sharing</div>
+            <b>Share new posts automatically</b>
+            <span>Checks the feed on its own. Stays off until you turn it on.</span>
+          </div>
+          <div class="control-action">
+            <span id="pollToggleLabel" class="toggle-label">OFF</span>
+            <button id="monitorButton" class="switch" data-job="monitor" aria-label="Turn auto-sharing on or off"><span></span></button>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section class="stats" aria-label="At a glance">
+      <div class="stat">
+        <div class="label">Posts tracked</div>
+        <div id="seenCount" class="value">--</div>
+      </div>
+      <div class="stat">
+        <div class="label">Last published</div>
+        <div id="lastSent" class="value">--</div>
+      </div>
+      <div class="stat">
+        <div class="label">Checks every</div>
+        <div id="pollInterval" class="value"><span id="pollIntervalValue">--</span> <small id="pollState"></small></div>
+      </div>
+    </section>
+
+    <div class="layout">
+      <div class="column">
+        <section class="card operations">
+          <div class="card-head">
+            <div>
+              <div class="kicker">Quick actions</div>
+              <h2>What would you like to do?</h2>
+            </div>
+            <span id="jobBadge" class="status idle">IDLE</span>
+          </div>
+
+          <div class="operation-grid">
+            <button class="operation hot" data-job="update">
+              <span class="operation-icon material-symbols-outlined" aria-hidden="true">sync</span>
+              <span class="operation-copy"><b>Check for new posts</b><small>See what&rsquo;s new on the feed</small></span>
+            </button>
+            <button class="operation" data-job="send">
+              <span class="operation-icon material-symbols-outlined" aria-hidden="true">send</span>
+              <span class="operation-copy"><b>Publish new posts</b><small>Share everything that&rsquo;s waiting</small></span>
+            </button>
+            <button class="operation" data-job="backfill">
+              <span class="operation-icon material-symbols-outlined" aria-hidden="true">history</span>
+              <span class="operation-copy"><b>Catch up quietly</b><small>Share older posts without announcements</small></span>
+            </button>
+            <button id="initialButton" class="operation maintenance-danger" data-job="initial">
+              <span class="operation-icon material-symbols-outlined" aria-hidden="true">restart_alt</span>
+              <span class="operation-copy"><b>Start over</b><small>Clear memory and re-scan the feed</small></span>
+            </button>
+          </div>
+          <div class="operations-foot">
+            <span>Last published <b id="lastSentFoot">--</b></span>
+            <span>Channel <b>localhost</b></span>
+          </div>
+        </section>
+
+        <section class="card composer">
+          <div class="card-head">
+            <div>
+              <div class="kicker">Sync post</div>
+              <h2>Post to every platform</h2>
+            </div>
+          </div>
+          <form id="postForm" class="composer-form">
+            <label>Caption
+              <textarea id="postCaption" rows="5" maxlength="5000" placeholder="The first line is the post's title" required></textarea>
+            </label>
+            <fieldset class="visibility">
+              <legend>Who can see it</legend>
+              <label><input type="radio" name="visibility" value="members" checked> Members only</label>
+              <label><input type="radio" name="visibility" value="public"> Public</label>
+            </fieldset>
+            <label>Photos and videos
+              <input id="postFiles" type="file" multiple accept="image/*,video/*">
+            </label>
+            <div id="platformList" class="platforms" aria-label="Platforms"></div>
+            <div class="composer-actions">
+              <button id="postPreview" type="button" class="settings-cancel">Preview, posts nothing</button>
+              <button id="postLive" type="submit" class="settings-save">Post now</button>
+            </div>
+            <span id="postMessage" role="status"></span>
+          </form>
+          <div id="sessionBox" class="session-box" hidden>
+            <b>Yapp needs your login</b>
+            <p>Google blocks sign-in in automated browsers, so the bot reuses a session from your own browser. On creators.yapp.ink/feeds, signed in, run the script below in the console, then upload the file it downloads.</p>
+            <div class="session-actions">
+              <button id="sessionCopy" type="button" class="settings-cancel">Copy session script</button>
+              <label class="session-upload">Upload yapp.json<input id="sessionFile" type="file" accept=".json,application/json"></label>
+            </div>
+            <span id="sessionMessage" role="status"></span>
+          </div>
+        </section>
+
+        <section class="card export">
+          <div class="card-head">
+            <div>
+              <div class="kicker">Yapp export</div>
+              <h2>Save your Yapp posts</h2>
+            </div>
+          </div>
+          <div class="operation-grid export-actions">
+            <button id="yappCopy" class="operation" type="button">
+              <span class="operation-icon material-symbols-outlined" aria-hidden="true">content_copy</span>
+              <span class="operation-copy"><b>Copy export script</b><small>Paste it into the browser console on the feed page</small></span>
+            </button>
+            <a id="yappBookmarklet" class="operation" href="#" draggable="true" title="Drag this to your bookmarks bar">
+              <span class="operation-icon material-symbols-outlined" aria-hidden="true">bookmark</span>
+              <span class="operation-copy"><b>Yapp export bookmark</b><small>Drag to your bookmarks bar, then click it on the feed page</small></span>
+            </a>
+          </div>
+          <ol class="export-steps">
+            <li>Open <b>creators.yapp.ink/feeds</b> signed in.</li>
+            <li>Run the script or click the bookmark.</li>
+            <li>Press the green button. Your posts download as zip files.</li>
+          </ol>
+        </section>
+      </div>
+
+      <div class="column">
+        <section class="card log-card">
+          <div class="log-head">
+            <div>
+              <div class="kicker">Recent activity</div>
+              <h2>What elt.Bot has been up to</h2>
+            </div>
+            <button id="clearLog" class="clear" title="Clear this list">Clear</button>
+          </div>
+          <div id="log" class="log-body mono">
+            <div class="empty-log">All quiet for now. Activity will show up here.</div>
+          </div>
+          <div class="log-foot mono">
+            <span class="live"><span class="pulse"></span>LIVE</span>
+            <span>elt.Bot is <b id="botState">idle</b></span>
+            <span>posts seen <b id="logPostCount">--</b></span>
+            <span class="next">checks every <b id="logInterval">--</b></span>
+          </div>
+        </section>
+
+        <section class="card archive" aria-label="Stored posts">
+          <div class="card-head">
+            <div>
+              <div class="kicker">Stored posts</div>
+              <h2>Feed archive</h2>
+            </div>
+            <span id="postsCount" class="posts-count">--</span>
+          </div>
+          <div id="postsList" class="posts-list"><div class="empty-posts">No stored posts.</div></div>
+        </section>
+      </div>
+    </div>
+
+    <footer class="footer">
+      <span id="creatorUrl" class="url">--</span>
+      <span class="badge">Localhost only</span>
+      <span>Port 4173</span>
+      <span class="hint">Auto-sharing stays off until you turn it on. Quiet catch-ups never announce.</span>
+    </footer>
+  </main>
+
+  <div id="settingsModal" class="settings-modal" hidden>
+    <div class="settings-dialog" role="dialog" aria-modal="true" aria-labelledby="settingsTitle">
+      <div class="settings-dialog-head">
+        <div>
+          <div class="kicker">Creator settings</div>
+          <h2 id="settingsTitle">Feed identity</h2>
+        </div>
+        <button id="closeSettingsButton" class="icon-button" aria-label="Close creator settings" title="Close creator settings"><span class="material-symbols-outlined">close</span></button>
+      </div>
+      <p class="settings-description">Change the creator feed used by fetch and publish jobs.</p>
+      <form id="creatorSettingsForm" class="settings-form">
+        <label>Creator feed URL<input id="creatorUrlInput" name="creatorUrl" type="url" required placeholder="https://ganknow.com/creator"></label>
+        <label>Display name<input id="creatorNameInput" name="creatorName" type="text" placeholder="Optional"></label>
+        <div class="settings-actions">
+          <button type="button" id="cancelSettingsButton" class="settings-cancel">Cancel</button>
+          <button type="submit" class="settings-save">Save settings</button>
+        </div>
+        <span id="settingsMessage" role="status"></span>
+      </form>
+    </div>
+  </div>
+
+  <script src="/app.js"></script>
+</body>
+</html>
