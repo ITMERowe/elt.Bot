@@ -1,5 +1,5 @@
 import * as assert from 'assert';
-import { daysFromEarnings, fillMonth, matrixFrom, revenueFromBreakdown, supportersFrom, tierFromSetting } from './gank';
+import { daysFromEarnings, gankSessionFromStorage, fillMonth, matrixFrom, revenueFromBreakdown, supportersFrom, tierFromSetting } from './gank';
 
 // Shaped like Gank's own dashboard calls for this account (all time: memberships 4,915 USD and so on, trimmed).
 const revenue = revenueFromBreakdown({
@@ -46,5 +46,11 @@ assert.deepStrictEqual(matrixFrom(undefined), {});
 const supporters = supportersFrom({ data: [{ supporter_user_nickname: 'OmKuma', breakdown_revenue_usd_major: { USER_MEMBERSHIP: '200.5', DONATION: '0', PAY_PER_VIEW: 21.73 }, breakdown_revenue_usd_major_total: 222.23, supporter_user_avatar_url: 'https://x' }, { supporter_user_nickname: '' }, { nope: 1 }] });
 assert.deepStrictEqual(supporters, [{ name: 'OmKuma', total: 222.23, byType: { USER_MEMBERSHIP: 200.5, PAY_PER_VIEW: 21.73 } }]); // unnamed rows dropped, zeros left out, no avatar or ids kept
 assert.deepStrictEqual(supportersFrom(undefined), []);
+
+const jwt = 'aaa.bbb.ccc';
+assert.deepStrictEqual(gankSessionFromStorage(jwt, '1800000000000'), { token: jwt, expiresAt: 1800000000000 }); // localStorage hands back strings
+assert.deepStrictEqual(gankSessionFromStorage(`Bearer ${jwt}`, null), { token: `Bearer ${jwt}`, expiresAt: null });
+assert.strictEqual(gankSessionFromStorage(null, null), null); // not signed in yet
+assert.strictEqual(gankSessionFromStorage('not a token', '1'), null);
 
 console.log('gank tests passed');

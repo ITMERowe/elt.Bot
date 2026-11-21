@@ -220,20 +220,25 @@
                 <span class="plat on set-mark" aria-hidden="true">G</span>
                 <div class="set-main">
                   <div class="set-title"><h3 id="gankTitle">Gank</h3><span id="gankChip" class="chip warn">Needs login</span></div>
-                  <p id="gankText" class="set-text">Read your tiers and earnings from your own signed-in Gank page, so Gank's region block does not matter.</p>
+                  <p id="gankText" class="set-text">Sign in to Gank once. After that the app reads your tiers and earnings next to Yapp's.</p>
                   <p id="gankMessage" role="status"></p>
                   <details id="gankSteps" class="more">
-                    <summary>How to connect Gank</summary>
+                    <summary>Sign in with Google instead</summary>
+                    <p class="note">Google refuses sign-in inside this app's window, so use your own browser:</p>
                     <ol class="how">
                       <li>Open ganknow.com in your browser and sign in.</li>
                       <li>Copy the session script, run it in the browser console, and keep the gank.json it downloads.</li>
                       <li>Upload that file here.</li>
                     </ol>
+                    <div class="button-row">
+                      <button id="gankCopy" type="button" class="button small">Copy session script</button>
+                      <label class="button small file-button">Upload gank.json<input id="gankFile" type="file" accept=".json,application/json"></label>
+                    </div>
                   </details>
                 </div>
                 <div class="set-actions">
-                  <label class="button primary file-button">Upload gank.json<input id="gankFile" type="file" accept=".json,application/json"></label>
-                  <button id="gankCopy" type="button" class="button">Copy session script</button>
+                  <button id="connectGank" type="button" class="button primary">Connect Gank</button>
+                  <button id="gankCancel" type="button" class="button" hidden>Cancel</button>
                   <button id="gankRefresh" type="button" class="button" hidden>Refresh now</button>
                 </div>
               </article>

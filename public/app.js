@@ -635,7 +635,9 @@ function renderSettings() {
 	$('#gankChip').textContent = gank.ready ? 'Connected' : 'Needs login';
 	$('#gankChip').className = `chip ${gank.ready ? 'good' : 'warn'}`;
 	$('#gankRefresh').hidden = !gank.ready;
-	$('#gankFile').closest('label').classList.toggle('primary', !gank.ready);	if (gank.error) say($('#gankMessage'), gank.error, true);
+	$('#gankText').textContent = gank.ready
+		? 'Gank is connected. Reconnect if it ever asks you to sign in again.'
+		: "Sign in to Gank once. After that the app reads your tiers and earnings next to Yapp's.";	if (gank.error) say($('#gankMessage'), gank.error, true);
 	$('#loginChip').textContent = yappReady ? 'Connected' : 'Needs login';
 	$('#loginChip').className = `chip ${yappReady ? 'good' : 'warn'}`;
 	$('#sessionText').textContent = yappReady
@@ -1102,6 +1104,7 @@ syncThemeButton();
 // Connect Yapp and back up, both run by the server; the status poll (every second) reports their progress.
 let backupRunning = false;
 let lastLogin = 'idle';
+let lastGankLogin = 'idle';
 let lastBackup = 'idle';
 async function connectYapp() {
 	try { await api('/api/session/login', { method: 'POST' }); location.hash = '#settings'; }
@@ -1117,6 +1120,15 @@ function renderJobs(data) {
 	$('#connectYapp').disabled = waiting;
 	$('#connectYapp').textContent = waiting ? 'Waiting for you to sign in...' : yappReady ? 'Reconnect Yapp' : 'Connect Yapp';
 	$('#connectCancel').hidden = !waiting;
+	const gl = data.gankLogin || { state: 'idle', message: '' };
+	const gankWaiting = gl.state === 'waiting';
+	$('#connectGank').disabled = gankWaiting;
+	$('#connectGank').textContent = gankWaiting ? 'Waiting for you to sign in...' : gank.ready ? 'Reconnect Gank' : 'Connect Gank';
+	$('#gankCancel').hidden = !gankWaiting;
+	if (gankWaiting || gl.state === 'error') say($('#gankMessage'), gl.message, gl.state === 'error');
+	else if (gl.state === 'done' && lastGankLogin === 'waiting') { say($('#gankMessage'), 'Connected. Reading your tiers and earnings.'); toast('Gank connected'); }
+	else if (gl.state === 'idle' && lastGankLogin === 'waiting') say($('#gankMessage'), '');
+	lastGankLogin = gl.state;
 	if (waiting || login.state === 'error') say($('#sessionMessage'), login.message, login.state === 'error');
 	else if (login.state === 'done' && lastLogin === 'waiting') { say($('#sessionMessage'), 'Connected. Loading your tiers.'); toast('Yapp connected'); }
 	else if (login.state === 'idle' && lastLogin === 'waiting') say($('#sessionMessage'), '');
@@ -1134,6 +1146,8 @@ function renderJobs(data) {
 }
 $('#earningsRefresh').addEventListener('click', () => api('/api/analytics/refresh', { method: 'POST' }).then(() => loadEarned(true)).catch(error => toast(error.message, { error: true })));
 $('#connectYapp').addEventListener('click', connectYapp);
+$('#connectGank').addEventListener('click', () => api('/api/session/gank/login', { method: 'POST' }).catch(error => toast(error.message, { error: true })));
+$('#gankCancel').addEventListener('click', () => api('/api/session/gank/login/cancel', { method: 'POST' }).catch(() => undefined));
 $('#connectCancel').addEventListener('click', () => api('/api/session/login/cancel', { method: 'POST' }).catch(() => undefined));
 $('#backupStart').addEventListener('click', startBackupNow);
 $('#backupStop').addEventListener('click', () => api('/api/backup/stop', { method: 'POST' }).catch(() => undefined));

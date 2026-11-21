@@ -17,6 +17,7 @@ import { rangeRows } from './hub/analytics';
 import { daysBetween, isDate } from './hub/range';
 import { fetchUsdIdr, rateIsStale, readCachedRate } from './hub/rates';
 import { startLogin, cancelLogin, getLoginState } from './hub/yappLogin';
+import { startGankLogin, cancelGankLogin, getGankLoginState } from './hub/gankLogin';
 
 const PORT = Number(process.env.GUI_PORT || '4173');
 const PUBLIC_DIR = path.resolve(process.cwd(), 'public');
@@ -103,6 +104,7 @@ function getStatus() {
     running: activeProcess !== null,
     logs,
     login: getLoginState(),
+    gankLogin: getGankLoginState(),
     backup: getBackupState(),
     analytics: analyticsSummary(),
     gank: gankState(),
@@ -302,6 +304,17 @@ async function handlePostApi(request: IncomingMessage, response: ServerResponse,
       if (!hasGankSession()) throw new Error('Connect Gank first');
       void refreshGank();
       sendJson(response, 202, { ok: true });
+      return true;
+    }
+    // One click: opens a Gank sign-in window and saves the login when you are signed in, then reads tiers and earnings.
+    if (url.pathname === '/api/session/gank/login' && request.method === 'POST') {
+      startGankLogin(() => { appendLog('[GUI] Connected to Gank'); void refreshGank(); });
+      sendJson(response, 202, { ok: true });
+      return true;
+    }
+    if (url.pathname === '/api/session/gank/login/cancel' && request.method === 'POST') {
+      await cancelGankLogin();
+      sendJson(response, 200, { ok: true });
       return true;
     }
     if (url.pathname === '/api/session/gank' && request.method === 'PUT') {

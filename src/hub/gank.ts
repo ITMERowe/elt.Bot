@@ -52,6 +52,12 @@ export function readGankSession(): GankSession | null {
     return typeof file.token === 'string' && file.token ? { token: file.token.startsWith('Bearer ') ? file.token : `Bearer ${file.token}`, expiresAt: typeof file.expiresAt === 'number' ? file.expiresAt : null } : null;
   } catch { return null; }
 }
+// The login token as Gank keeps it in the page (and as the console script exports it); null when it is not a token.
+export function gankSessionFromStorage(token: unknown, expiresAt: unknown): GankSession | null {
+  if (typeof token !== 'string' || !/^(Bearer )?[\w-]+\.[\w-]+\.[\w-]+$/.test(token)) return null;
+  const expires = Number(expiresAt);
+  return { token, expiresAt: Number.isFinite(expires) && expires > 0 ? expires : null };
+}
 export const hasGankSession = (): boolean => !!readGankSession();
 
 // Revenue per use case, summed over countries (the call returns { breakdown: { ID: { USER_MEMBERSHIP: "4302.50", ... }, MY: ... } }).
