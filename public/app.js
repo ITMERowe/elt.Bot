@@ -311,7 +311,7 @@ const keyDate = key => { const [y, m, d] = key.split('-').map(Number); return ne
 const shortDay = (key, withYear) => keyDate(key).toLocaleDateString([], { month: 'short', day: 'numeric', ...(withYear ? { year: 'numeric' } : {}) });
 function rangeText() {
 	const [from, to] = currentRange();
-	return from.slice(0, 4) === to.slice(0, 4) ? `${shortDay(from)} – ${shortDay(to, true)}` : `${shortDay(from, true)} – ${shortDay(to, true)}`;
+	return from.slice(0, 4) === to.slice(0, 4) ? `${shortDay(from)} to ${shortDay(to, true)}` : `${shortDay(from, true)} to ${shortDay(to, true)}`;
 }
 // the period in words, for card labels and the chart title
 function rangeName() {
@@ -394,7 +394,7 @@ function renderMoney() {
 
 	// the bars
 	$('#rateNote').hidden = !(view === 'both' && fx);
-	$('#rateNote').textContent = view === 'both' && fx ? `$1 = ${rp(fx)} (est.)` : '';
+	$('#rateNote').textContent = view === 'both' && fx ? `$1 = ${rp(fx)} (estimate)` : '';
 	const granularity = data?.granularity || 'day';
 	$('#earningsChart').classList.toggle('daily', granularity === 'day');
 	const title = `${view === 'gank' ? 'Gank earnings' : 'Earnings'}${range.preset === 'month' ? ` in ${name}` : `, ${name}`}`;
@@ -451,7 +451,7 @@ function renderRangeGrid() {
 	}
 	$('#rangeGrid').innerHTML = cells.join('');
 	$('#rangeApply').disabled = !(rangeDraft.from && rangeDraft.to);
-	$('#rangeHint').textContent = !rangeDraft.from ? 'Pick the first day.' : !rangeDraft.to ? 'Now pick the last day.' : `${shortDay(rangeDraft.from, true)} – ${shortDay(rangeDraft.to, true)}`;
+	$('#rangeHint').textContent = !rangeDraft.from ? 'Pick the first day.' : !rangeDraft.to ? 'Now pick the last day.' : `${shortDay(rangeDraft.from, true)} to ${shortDay(rangeDraft.to, true)}`;
 }
 function setRangePop(open) {
 	$('#rangePop').hidden = !open;
