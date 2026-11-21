@@ -1298,27 +1298,143 @@ button.chip {
 
 /* Settings */
 .settings {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
   align-content: start;
+  overflow-y: auto;
+  padding-right: 2px;
+}
+.set-group {
+  display: grid;
+  grid-template-columns: 220px minmax(0, 1fr);
+  gap: 24px;
+}
+.set-intro h2 {
+  margin: 0 0 4px;
+  font-size: 15px;
+  font-weight: 600;
+}
+.set-intro p {
+  max-width: 28ch;
+  margin: 0;
+  color: var(--muted);
+  font-size: 13px;
+  line-height: 1.5;
+}
+.set-list {
+  min-width: 0;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: var(--surface);
+}
+.set-row {
+  display: grid;
+  grid-template-columns: 36px minmax(0, 1fr) auto;
+  gap: 16px;
+  align-items: start;
+  padding: 16px;
+}
+.set-row + .set-row {
+  border-top: 1px solid var(--line);
+}
+.set-mark {
+  width: 36px;
+  height: 36px;
+  font-size: 14px;
+}
+.set-mark-icon {
+  display: grid;
+  place-items: center;
+  border-radius: 50%;
+  background: var(--accent-soft);
+  color: var(--accent-text);
+}
+.set-main {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  min-width: 0;
+}
+.set-title {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.set-title h3 {
+  margin: 0;
+  font-size: 14px;
+  font-weight: 600;
+}
+.set-text {
+  max-width: 64ch;
+  margin: 0;
+  color: var(--muted);
+  font-size: 13px;
+  line-height: 1.5;
+}
+.set-actions {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  min-width: 170px;
+}
+.set-actions .button {
+  width: 100%;
+}
+.set-privacy {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 0;
+  color: var(--muted);
+  font-size: 12px;
+}
+.set-privacy .material-symbols-outlined {
+  font-size: 16px;
 }
 #sessionMessage,
+#gankMessage,
 #backupStatus,
 #tierNote {
   min-width: 0;
+  margin: 0;
   color: var(--good);
   font-size: 12px;
 }
 #sessionMessage:empty,
+#gankMessage:empty,
 #backupStatus:empty,
 #tierNote:empty {
   display: none;
 }
 #sessionMessage.error,
+#gankMessage.error,
 #backupStatus.error,
 #tierNote.error {
   color: var(--bad);
+}
+@media (max-width: 1100px) {
+  .set-group {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 10px;
+  }
+  .set-intro p {
+    max-width: none;
+  }
+}
+@media (max-width: 640px) {
+  .set-row {
+    grid-template-columns: 36px minmax(0, 1fr);
+  }
+  .set-actions {
+    grid-column: 1 / -1;
+    flex-direction: row;
+    flex-wrap: wrap;
+  }
+  .set-actions .button {
+    width: auto;
+  }
 }
 .more {
   color: var(--muted);

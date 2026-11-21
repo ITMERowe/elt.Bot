@@ -190,64 +190,87 @@
 
         <!-- Settings -->
         <section id="view-settings" class="view settings" aria-label="Settings" hidden>
-          <section class="panel" aria-labelledby="loginTitle">
-            <div class="panel-head"><h2 id="loginTitle">Yapp login</h2><span id="loginChip" class="chip warn">Needs login</span></div>
-            <div class="panel-body">
-              <p id="sessionText">Sign in to Yapp once. After that the app loads your tiers, backs up your posts and posts for you.</p>
-              <div class="button-row">
-                <button id="connectYapp" type="button" class="button primary">Connect Yapp</button>
-                <button id="connectCancel" type="button" class="button" hidden>Cancel</button>
-              </div>
-              <p id="sessionMessage" role="status"></p>
-              <p class="note">A Yapp window opens and you sign in there with your email; the app never sees your password. Only the session is kept, on this computer in data/sessions. Signing out of Yapp ends it.</p>
-              <details class="more">
-                <summary>Sign in with Google instead</summary>
-                <p class="note">Google refuses sign-in inside this app's window, so use your own browser: open creators.yapp.ink/feeds signed in, run the session script in the console, and upload the yapp.json it saves.</p>
-                <div class="button-row">
-                  <button id="sessionCopy" type="button" class="button small">Copy session script</button>
-                  <label class="button small file-button">Upload yapp.json<input id="sessionFile" type="file" accept=".json,application/json"></label>
+          <div class="set-group" role="group" aria-labelledby="accountsTitle">
+            <div class="set-intro">
+              <h2 id="accountsTitle">Accounts</h2>
+              <p>Connect each platform once and the app can read your tiers, earnings and posts.</p>
+            </div>
+            <div class="set-list">
+              <article class="set-row" aria-labelledby="loginTitle">
+                <span class="plat on set-mark" aria-hidden="true">Y</span>
+                <div class="set-main">
+                  <div class="set-title"><h3 id="loginTitle">Yapp</h3><span id="loginChip" class="chip warn">Needs login</span></div>
+                  <p id="sessionText" class="set-text">Sign in to Yapp once. After that the app loads your tiers, backs up your posts and posts for you.</p>
+                  <p id="sessionMessage" role="status"></p>
+                  <details class="more">
+                    <summary>Sign in with Google instead</summary>
+                    <p class="note">Google refuses sign-in inside this app's window, so use your own browser: open creators.yapp.ink/feeds signed in, run the session script in the console, and upload the yapp.json it saves.</p>
+                    <div class="button-row">
+                      <button id="sessionCopy" type="button" class="button small">Copy session script</button>
+                      <label class="button small file-button">Upload yapp.json<input id="sessionFile" type="file" accept=".json,application/json"></label>
+                    </div>
+                  </details>
                 </div>
-              </details>
-            </div>
-          </section>
-          <section class="panel" aria-labelledby="gankTitle">
-            <div class="panel-head"><h2 id="gankTitle">Gank login</h2><span id="gankChip" class="chip warn">Needs login</span></div>
-            <div class="panel-body">
-              <p id="gankText">Connect Gank to see your tiers and earnings next to Yapp's. The login is read from your own signed-in Gank page, so Gank's region block on your public page does not matter.</p>
-              <ol class="how">
-                <li>Open ganknow.com in your browser and sign in.</li>
-                <li>Copy the Gank session script, run it in the browser console, and keep the gank.json file it downloads.</li>
-                <li>Upload that file here.</li>
-              </ol>
-              <div class="button-row">
-                <button id="gankCopy" type="button" class="button">Copy Gank session script</button>
-                <label class="button file-button">Upload gank.json<input id="gankFile" type="file" accept=".json,application/json"></label>
-                <button id="gankRefresh" type="button" class="button" hidden>Refresh now</button>
-              </div>
-              <p id="gankMessage" role="status"></p>
-              <p class="note">The file lets this app read your Gank account. It stays on this computer in data/sessions and lasts about a year. Signing out of Gank or changing your password ends it.</p>
-            </div>
-          </section>
-          <section class="panel" aria-labelledby="backupTitle">
-            <div class="panel-head"><h2 id="backupTitle">Back up your Yapp posts</h2><span id="backupChip" class="chip plain">0 backed up</span></div>
-            <div class="panel-body">
-              <p id="backupText">Saves every post with its media and details (audience, tiers, price, dates, sales) into the Content folder, from Yapp and from Gank. A post on both platforms is saved once, with a record for each; photos and videos with the same size are not saved twice. Posts already saved are skipped, so run it whenever you want to catch up.</p>
-              <div class="button-row">
-                <button id="backupStart" type="button" class="button primary">Back up now</button>
-                <button id="backupStop" type="button" class="button" hidden>Stop</button>
-              </div>
-              <p id="backupStatus" role="status"></p>
-              <p id="backupLegacy" class="note" hidden></p>
-              <details class="more">
-                <summary>Back up from your own browser instead</summary>
-                <p class="note">Open creators.yapp.ink/feeds signed in, run the backup script, press the green button, and unzip every file it downloads into Content. This version does not skip posts you already have.</p>
-                <div class="button-row">
-                  <button id="yappCopy" type="button" class="button small">Copy backup script</button>
-                  <a id="yappBookmarklet" class="button small" href="#" draggable="true" title="Drag this to your bookmarks bar, then click it on creators.yapp.ink/feeds">Bookmark</a>
+                <div class="set-actions">
+                  <button id="connectYapp" type="button" class="button primary">Connect Yapp</button>
+                  <button id="connectCancel" type="button" class="button" hidden>Cancel</button>
                 </div>
-              </details>
+              </article>
+              <article class="set-row" aria-labelledby="gankTitle">
+                <span class="plat on set-mark" aria-hidden="true">G</span>
+                <div class="set-main">
+                  <div class="set-title"><h3 id="gankTitle">Gank</h3><span id="gankChip" class="chip warn">Needs login</span></div>
+                  <p id="gankText" class="set-text">Read your tiers and earnings from your own signed-in Gank page, so Gank's region block does not matter.</p>
+                  <p id="gankMessage" role="status"></p>
+                  <details id="gankSteps" class="more">
+                    <summary>How to connect Gank</summary>
+                    <ol class="how">
+                      <li>Open ganknow.com in your browser and sign in.</li>
+                      <li>Copy the session script, run it in the browser console, and keep the gank.json it downloads.</li>
+                      <li>Upload that file here.</li>
+                    </ol>
+                  </details>
+                </div>
+                <div class="set-actions">
+                  <label class="button primary file-button">Upload gank.json<input id="gankFile" type="file" accept=".json,application/json"></label>
+                  <button id="gankCopy" type="button" class="button">Copy session script</button>
+                  <button id="gankRefresh" type="button" class="button" hidden>Refresh now</button>
+                </div>
+              </article>
             </div>
-          </section>
+          </div>
+
+          <div class="set-group" role="group" aria-labelledby="backupTitle">
+            <div class="set-intro">
+              <h2 id="backupTitle">Backup</h2>
+              <p>Keep a copy of every post on this computer.</p>
+            </div>
+            <div class="set-list">
+              <article class="set-row" aria-labelledby="backupName">
+                <span class="set-mark set-mark-icon" aria-hidden="true"><span class="material-symbols-outlined">cloud_download</span></span>
+                <div class="set-main">
+                  <div class="set-title"><h3 id="backupName">Back up posts</h3><span id="backupChip" class="chip plain">0 backed up</span></div>
+                  <p id="backupText" class="set-text">Saves each post with its media and details (audience, tiers, price, dates, sales) into the Content folder, from Yapp and Gank. A post on both is saved once, and posts already saved are skipped, so run it whenever you want to catch up.</p>
+                  <p id="backupStatus" role="status"></p>
+                  <p id="backupLegacy" class="note" hidden></p>
+                  <details class="more">
+                    <summary>Back up from your own browser instead</summary>
+                    <p class="note">Open creators.yapp.ink/feeds signed in, run the backup script, press the green button, and unzip every file it downloads into Content. This version does not skip posts you already have.</p>
+                    <div class="button-row">
+                      <button id="yappCopy" type="button" class="button small">Copy backup script</button>
+                      <a id="yappBookmarklet" class="button small" href="#" draggable="true" title="Drag this to your bookmarks bar, then click it on creators.yapp.ink/feeds">Bookmark</a>
+                    </div>
+                  </details>
+                </div>
+                <div class="set-actions">
+                  <button id="backupStart" type="button" class="button primary">Back up now</button>
+                  <button id="backupStop" type="button" class="button" hidden>Stop</button>
+                </div>
+              </article>
+            </div>
+          </div>
+
+          <p class="set-privacy"><span class="material-symbols-outlined" aria-hidden="true">lock</span>Logins stay on this computer, in data/sessions, and the app never sees your passwords. Signing out of a platform or changing its password ends its login.</p>
         </section>
       </main>
     </div>

@@ -635,7 +635,7 @@ function renderSettings() {
 	$('#gankChip').textContent = gank.ready ? 'Connected' : 'Needs login';
 	$('#gankChip').className = `chip ${gank.ready ? 'good' : 'warn'}`;
 	$('#gankRefresh').hidden = !gank.ready;
-	if (gank.error) say($('#gankMessage'), gank.error, true);
+	$('#gankFile').closest('label').classList.toggle('primary', !gank.ready);	if (gank.error) say($('#gankMessage'), gank.error, true);
 	$('#loginChip').textContent = yappReady ? 'Connected' : 'Needs login';
 	$('#loginChip').className = `chip ${yappReady ? 'good' : 'warn'}`;
 	$('#sessionText').textContent = yappReady
