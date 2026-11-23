@@ -1,12 +1,15 @@
 import * as fs from 'fs';
+import { writeFileAtomic } from './atomic';
 import * as path from 'path';
 import { Readable } from 'stream';
 import { pipeline } from 'stream/promises';
 import { chromium, Page } from 'playwright';
 import { SESSION_FILE, hasYappSession } from './publishers/yapp';
-import { indexProducts, saveProduct } from './products';
-import { movePostsIntoFolder } from './library';
-import { fetchGankPosts, gankFileSize, hasGankSession } from './gank';
+import { indexProducts, saveGankProducts, saveProduct } from './products';
+import { movePostsIntoFolder, stampPostDates } from './library';
+import { linkPatreonPosts } from './patreonLinks';
+import { freshFolder, humanFolder } from './folderNames';
+import { fetchGankPosts, fetchGankProducts, gankFileSize, hasGankSession } from './gank';
 import { backupGank, GankBackupProgress } from './gankBackup';
 import { yappIdOf, yappRecord } from './merge';
 
@@ -54,10 +57,10 @@ export function indexBackups(contentDir: string): Map<string, string> {
 }
 
 export async function savePost(contentDir: string, known: Map<string, string>, post: any, type: string, download: Download): Promise<{ result: 'added' | 'updated' | 'skipped'; failed: number }> {
-  const { postMeta, folderName, extensionOf, decodeText } = loadMapping();
+  const { postMeta, extensionOf, decodeText } = loadMapping();
   const meta = postMeta(post, type);
   const existing = known.get(meta.id);
-  const dir = path.join(contentDir, existing ?? folderName(meta));
+  const dir = path.join(contentDir, existing ?? freshFolder(contentDir, meta.createdAt, meta.title));
   fs.mkdirSync(dir, { recursive: true });
 
   const files: string[] = [];
@@ -82,7 +85,7 @@ export async function savePost(contentDir: string, known: Map<string, string>, p
   const write = (file: string, text: string): boolean => {
     const target = path.join(dir, file);
     if (fs.existsSync(target) && fs.readFileSync(target, 'utf8') === text) return false;
-    fs.writeFileSync(target, text, 'utf8');
+    writeFileAtomic(target, text);
     return true;
   };
   const metaChanged = write('meta.json', metaText);
@@ -104,7 +107,7 @@ export function markRemoved(postsDir: string, known: Map<string, string>, seen: 
       const meta = JSON.parse(fs.readFileSync(file, 'utf8'));
       if (meta.removedFromYapp) continue;
       meta.removedFromYapp = now.toISOString();
-      fs.writeFileSync(file, JSON.stringify(meta, null, 2));
+      writeFileAtomic(file, JSON.stringify(meta, null, 2));
       marked++;
     } catch { /* unreadable: left alone */ }
   }
@@ -113,7 +116,8 @@ export function markRemoved(postsDir: string, known: Map<string, string>, seen: 
 
 // Saves to name.part first, so a stopped download never looks like a saved file.
 export const downloadFile: Download = async (url, dest) => {
-  const response = await fetch(url);
+  // shortcut: a flat 30 minute cap per file so a stalled connection cannot hang the backup; upgrade to an idle timeout if single files take longer
+  const response = await fetch(url, { signal: AbortSignal.timeout(30 * 60_000) });
   if (!response.ok || !response.body) throw new Error(`HTTP ${response.status}`);
   const partial = `${dest}.part`;
   await pipeline(Readable.fromWeb(response.body as any), fs.createWriteStream(partial));
@@ -132,11 +136,12 @@ export interface BackupState {
   removed: number; // saved posts that Yapp no longer lists
   gank: GankBackupProgress;
   products: { total: number; added: number; updated: number; skipped: number };
+  gankProducts: { total: number; added: number; updated: number; skipped: number; matched: number };
   lastRun: string | null;
 }
 
 const emptyGank = (): GankBackupProgress => ({ done: 0, total: 0, matched: 0, added: 0, updated: 0, skipped: 0, review: 0, removed: 0, failed: 0 });
-let current: BackupState = { state: 'idle', message: '', done: 0, total: 0, added: 0, updated: 0, skipped: 0, failed: 0, removed: 0, gank: emptyGank(), products: { total: 0, added: 0, updated: 0, skipped: 0 }, lastRun: null };
+let current: BackupState = { state: 'idle', message: '', done: 0, total: 0, added: 0, updated: 0, skipped: 0, failed: 0, removed: 0, gank: emptyGank(), products: { total: 0, added: 0, updated: 0, skipped: 0 }, gankProducts: { total: 0, added: 0, updated: 0, skipped: 0, matched: 0 }, lastRun: null };
 let stopRequested = false;
 try { current.lastRun = JSON.parse(fs.readFileSync(STATE_FILE, 'utf8')).lastRun ?? null; } catch { /* no earlier run */ }
 
@@ -147,28 +152,39 @@ export function startBackup(contentDir: string): void {
   if (current.state === 'running') return;
   if (!hasYappSession() && !hasGankSession()) throw new Error('Connect Yapp or Gank first');
   stopRequested = false;
-  current = { ...current, state: 'running', message: 'Reading your posts', done: 0, total: 0, added: 0, updated: 0, skipped: 0, failed: 0, removed: 0, gank: emptyGank(), products: { total: 0, added: 0, updated: 0, skipped: 0 } };
+  current = { ...current, state: 'running', message: 'Reading your posts', done: 0, total: 0, added: 0, updated: 0, skipped: 0, failed: 0, removed: 0, gank: emptyGank(), products: { total: 0, added: 0, updated: 0, skipped: 0 }, gankProducts: { total: 0, added: 0, updated: 0, skipped: 0, matched: 0 } };
   run(contentDir).catch(error => {
     current = { ...current, state: 'error', message: error instanceof Error ? error.message : 'Backup failed' };
+  }).finally(() => {
+    // a backup adds files to folders, which moves their modified time to now: put each post's date back (see stampPostDates)
+    try { stampPostDates(path.join(contentDir, 'posts')); } catch { /* the dates are only for sorting in Explorer */ }
+    try { linkPatreonPosts(contentDir); } catch { /* the Patreon badges are filled in on the next run */ }
   });
 }
 
 async function run(contentDir: string): Promise<void> {
   movePostsIntoFolder(contentDir); // e.g. the browser script's zips unzipped straight into Content
   const yapp = hasYappSession();
-  if (yapp && await runYapp(contentDir)) return;
+  let yappError = ''; // an expired Yapp login must not stop the Gank backup
+  if (yapp) {
+    try { if (await runYapp(contentDir)) return; } catch (error) {
+      if (!hasGankSession()) throw error;
+      yappError = error instanceof Error ? error.message : 'The Yapp backup failed';
+    }
+  }
   const gank = hasGankSession();
   if (gank && await runGank(path.join(contentDir, 'posts'))) return;
 
   const { added, updated, skipped, failed, products, removed, gank: g } = current;
   const parts = [
-    yapp ? `Yapp posts: ${added} new, ${updated} updated, ${skipped} already saved. Products: ${products.added} new, ${products.updated} updated, ${products.skipped} already saved.` : '',
+    gank && current.gankProducts.total ? `Gank products: ${current.gankProducts.matched} matched to Yapp products, ${current.gankProducts.added} only on Gank.` : '',
+    yapp && !yappError ? `Yapp posts: ${added} new, ${updated} updated, ${skipped} already saved. Products: ${products.added} new, ${products.updated} updated, ${products.skipped} already saved.` : '',
     gank ? `Gank posts: ${g.matched} matched to Yapp posts, ${g.added} only on Gank, ${g.updated + g.skipped} already saved${g.review ? `, ${g.review} to review` : ''}.` : '',
     removed ? `${removed} saved post${removed === 1 ? ' is' : 's are'} no longer on Yapp.` : '',
     g.removed ? `${g.removed} saved post${g.removed === 1 ? ' is' : 's are'} no longer on Gank.` : '',
     failed ? `${failed} files failed (run it again to retry).` : ''
   ].filter(Boolean);
-  current = { ...current, state: 'done', message: `Done. ${parts.join(' ')}` };
+  current = { ...current, state: yappError ? 'error' : 'done', message: yappError ? `${yappError} The Gank backup still ran. ${parts.join(' ')}` : `Done. ${parts.join(' ')}` };
   finish();
 }
 
@@ -178,11 +194,21 @@ async function runGank(postsDir: string): Promise<boolean> {
   current.message = 'Reading your posts from Gank';
   const timer = setInterval(() => { current.message = `Saving Gank posts ${current.gank.done} of ${current.gank.total}`; }, 400);
   try {
-    await backupGank(postsDir, { posts: fetchGankPosts, download: downloadFile, sizeOf: gankFileSize, folderName: mapping.folderName, extensionOf: mapping.extensionOf }, current.gank, () => stopRequested);
+    await backupGank(postsDir, { posts: fetchGankPosts, download: downloadFile, sizeOf: gankFileSize, folderName: meta => humanFolder(meta.createdAt, meta.title), extensionOf: mapping.extensionOf }, current.gank, () => stopRequested);
   } finally {
     clearInterval(timer);
   }
   current.failed += current.gank.failed;
+  if (!stopRequested) {
+    // the digital products (details, thumbnail and the link buyers get), saved like Yapp's into Content/products
+    current.message = 'Reading your products from Gank';
+    try {
+      const list = await fetchGankProducts();
+      const { failed, ...counts } = await saveGankProducts(path.join(path.dirname(postsDir), 'products'), list, downloadFile);
+      current.gankProducts = { total: list.length, ...counts };
+      current.failed += failed;
+    } catch { current.failed++; } // a product list Gank would not give is retried next run
+  }
   if (!stopRequested) return false;
   current = { ...current, state: 'done', message: 'Stopped. Run it again to continue where it left off.' };
   finish();
@@ -284,6 +310,5 @@ async function readProducts(page: Page): Promise<any[]> {
 
 function finish(): void {
   current.lastRun = new Date().toISOString();
-  fs.mkdirSync(path.dirname(STATE_FILE), { recursive: true });
-  fs.writeFileSync(STATE_FILE, JSON.stringify({ lastRun: current.lastRun }));
+  writeFileAtomic(STATE_FILE, JSON.stringify({ lastRun: current.lastRun }));
 }

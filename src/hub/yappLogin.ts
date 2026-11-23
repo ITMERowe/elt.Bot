@@ -1,5 +1,4 @@
-import * as fs from 'fs';
-import * as path from 'path';
+import { writeFileAtomic } from './atomic';
 import { Browser, chromium } from 'playwright';
 import { SESSION_FILE } from './publishers/yapp';
 
@@ -44,8 +43,7 @@ async function run(): Promise<void> {
       if (names.includes('at') && names.includes('rt') && !page.url().includes('/auth')) break;
       await page.waitForTimeout(1000);
     }
-    fs.mkdirSync(path.dirname(SESSION_FILE), { recursive: true });
-    await context.storageState({ path: SESSION_FILE });
+    writeFileAtomic(SESSION_FILE, JSON.stringify(await context.storageState())); // whole or not at all: the page reads this file every second
     current = { state: 'done', message: 'Connected' };
   } finally {
     await browser.close().catch(() => undefined);

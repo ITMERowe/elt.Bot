@@ -2,7 +2,7 @@ import * as assert from 'assert';
 import * as fs from 'fs';
 import * as os from 'os';
 import * as path from 'path';
-import { listQueue, queueState } from './queue';
+import { listQueue, queueState, readPublished } from './queue';
 
 const now = new Date('2026-12-01T12:00:00Z');
 const later = '2026-12-02T12:00:00.000Z';
@@ -37,6 +37,15 @@ assert.deepStrictEqual(queue.map(item => [item.name, item.state]), [
   ['20261101-old-posted', 'posted']
 ]);
 assert.strictEqual(queue[2].audience, 'pay per view Rp25000');
+
+// a damaged posted record is an error, never an empty record
+const publishedFile = path.join(outbox, 'published.json');
+assert.deepStrictEqual(readPublished(publishedFile), {});
+fs.writeFileSync(publishedFile, '{"half": ');
+assert.throws(() => readPublished(publishedFile), /published\.json cannot be read/);
+fs.writeFileSync(publishedFile, '{"a":{"yapp":{"at":"x"}}}');
+assert.deepStrictEqual(readPublished(publishedFile), { a: { yapp: { at: 'x' } } });
+fs.rmSync(publishedFile);
 
 fs.rmSync(outbox, { recursive: true });
 console.log('queue tests passed');

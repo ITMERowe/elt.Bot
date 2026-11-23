@@ -121,6 +121,32 @@ import { backupGank, GankBackupProgress } from './gankBackup';
   progress = fresh();
   await backupGank(posts, deps(), progress, () => false);
   assert.deepStrictEqual([progress.matched, progress.added, progress.skipped], [0, 0, 1]); // nothing more to do
+  // a refresh fetches only the extra file again, never the Gank copies of pictures the post already has
+  assert.ok(!fs.existsSync(path.join(posts, '2026-11-16-i-miss-you-yapp0001', 'gank-media-1.jpg')), 'a refresh must not save the Gank copy of a picture the post already has');
+  assert.deepStrictEqual(fs.readdirSync(path.join(posts, '2026-11-16-i-miss-you-yapp0001')).filter(name => /^gank-media-/.test(name)), ['gank-media-2.jpg']);
+
+  // Gank copies of pictures the post already has, left by an earlier run, are moved aside and never deleted; the listed extra stays
+  const yappDir = path.join(posts, '2026-11-16-i-miss-you-yapp0001');
+  fs.copyFileSync(path.join(yappDir, 'media-1.jpg'), path.join(yappDir, 'gank-media-1.jpg')); // a stale copy: the same bytes as media-1.jpg
+  progress = fresh();
+  await backupGank(posts, deps(), progress, () => false);
+  assert.ok(!fs.existsSync(path.join(yappDir, 'gank-media-1.jpg')), 'the stale copy leaves the post folder');
+  assert.ok(fs.existsSync(path.join(root, 'duplicates', '2026-11-16-i-miss-you-yapp0001', 'gank-media-1.jpg')), 'and is kept in duplicates/');
+  assert.ok(fs.existsSync(path.join(yappDir, 'gank-media-2.jpg')), 'the genuine extra stays');
+  assert.ok(fs.existsSync(path.join(yappDir, 'media-1.jpg')), "the post's own picture is untouched");
+  assert.deepStrictEqual(JSON.parse(fs.readFileSync(path.join(yappDir, 'meta.json'), 'utf8')).platforms.gank.files, ['gank-media-2.jpg']);
+
+  // sizes unknown (Gank would not say): every Gank file looks new, but one that is the same bytes as a saved picture is not kept
+  fs.mkdirSync(path.join(posts, '2026-11-17-no-sizes-yapp0002'), { recursive: true });
+  fs.writeFileSync(path.join(posts, '2026-11-17-no-sizes-yapp0002', 'meta.json'), JSON.stringify({ id: 'yapp2', title: 'no sizes', type: 'published', visibility: 'public', tiers: [], price: null, createdAt: '2026-11-17T00:00:00Z', files: ['media-1.jpg', 'media-2.jpg'] }));
+  fs.writeFileSync(path.join(posts, '2026-11-17-no-sizes-yapp0002', 'media-1.jpg'), Buffer.alloc(1, 2)); // the same bytes the download below writes
+  fs.writeFileSync(path.join(posts, '2026-11-17-no-sizes-yapp0002', 'media-2.jpg'), Buffer.alloc(5, 7));
+  list = [gankPost('nosize1', 'no sizes', 'public', ['https://m/nosize-0.jpg', 'https://m/nosize-1.jpg'])]; // no entry in sizes: sizeOf answers undefined
+  progress = fresh();
+  await backupGank(posts, deps(), progress, () => false);
+  const noSizes = path.join(posts, '2026-11-17-no-sizes-yapp0002');
+  assert.deepStrictEqual(fs.readdirSync(noSizes).filter(name => /^gank-media-/.test(name)), []); // both downloads were the same bytes as a saved picture
+  assert.strictEqual(JSON.parse(fs.readFileSync(path.join(noSizes, 'meta.json'), 'utf8')).platforms.gank.files, null);
   fs.rmSync(root, { recursive: true, force: true });
 
   fs.rmSync(dir, { recursive: true, force: true });

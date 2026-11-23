@@ -24,7 +24,9 @@ Also used: `.../statistics/usecase-breakdown-tx-count?start_date&end_date` (tran
 ## Posts
 - `GET api.ganknow.com/v1/posts?author=<user id>&perPage=50&page=N` returns only your posts (`authorNickname=Karamelt` works too; `userID`, `creatorID` and similar are ignored and return other creators). Response `{ data: [...], metadata: { total } }`; 170 posts on 4 pages of 50.
 - A post has `id`, `title`, `content` (HTML-escaped), `accessType` (`public`, `payPerView`, `private` = members only), `userMemberships[]` (tiers, with `title`) for private posts, `postPrices` (`{ currency, price }`) for pay per view, `postMedia[]` (`url`, `type` image or video, `thumbUrl`, `blurUrl`, `sort`), `createdAt`, `publishAt`, `isPinned`, `deletedAt`, `postSummary` (likes, shares, comments, bookmarks).
-- Media `url`s are on `media.ganknow.com/private/...` and download with a plain GET (200 with or without the token).
+- Media `url`s are on `media.ganknow.com/private/...` and download with a plain GET (200 with or without the token). A picture whose address is on `lh3.googleusercontent.com` is a small copy (about 340 px, 50 KB): adding `=s0` to it returns the original; addresses on `media.ganknow.com` are already full size and take no suffix.
+- **Views and likes** (the post's Stats button): `GET api.ganknow.com/v1/posts/<id>/views` returns `{ data: { count } }`, a total with no timestamps (659 matched the button). `GET /v1/posts/<id>/likes` lists the likers with `createdAt` and `user_info` (email, nickname): store counts and dates only. `postSummary` has `count_like`, `count_share`, `count_comment`, `count_bookmark`, no views. The call behind the Stats popup's PPV tab was not found (`/purchases` and `/ppv` are 404).
+- **Categories**: a post's `postTags` are `{ id, name }`; the account's list is `GET api-v2.ganknow.com/user-content/tags?source=POST&user_id=<id>`. A post can have several; the saved copy keeps their names in `platforms.gank.categories`.
 - Gank's own pinned post says Gank forced the deletion of the creator's explicit content there, so content may be missing on Gank that is on Yapp.
 
 ## Matching Gank posts to Yapp posts (measured, 170 and 170)

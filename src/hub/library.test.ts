@@ -2,7 +2,7 @@ import * as assert from 'assert';
 import * as fs from 'fs';
 import * as os from 'os';
 import * as path from 'path';
-import { listLibrary, movePostsIntoFolder, moveRemovedPosts, readPost } from './library';
+import { applyDateRenames, listLibrary, movePostsIntoFolder, planDateRenames, stampPostDates, moveRemovedPosts, readPost } from './library';
 
 const root = fs.mkdtempSync(path.join(os.tmpdir(), 'library-'));
 const add = (dir: string, meta: object | string) => {
@@ -97,6 +97,82 @@ assert.strictEqual(listLibrary(path.join(moveRoot, 'posts')).items.map(item => i
 assert.strictEqual(moveRemovedPosts(moveRoot), 0);
 assert.strictEqual(moveRemovedPosts(path.join(moveRoot, 'missing')), 0);
 fs.rmSync(moveRoot, { recursive: true });
+
+// a folder's meta.json is read again when it changes, and a folder that is gone drops out of the list
+const metaPath = path.join(root, '2026-11-10-ppv', 'meta.json');
+fs.writeFileSync(metaPath, JSON.stringify({ ...JSON.parse(fs.readFileSync(metaPath, 'utf8')), title: 'Paid again' }));
+const later = new Date(Date.now() + 5000);
+fs.utimesSync(metaPath, later, later); // a rewrite in the same clock tick would keep the old modified time
+assert.strictEqual(listLibrary(root).items.find(item => item.id === 'c')?.title, 'Paid again');
+fs.rmSync(path.join(root, '2026-11-17-new'), { recursive: true });
+assert.deepStrictEqual(listLibrary(root).items.map(item => item.id), ['c', 'a']);
+
+// a post on Gank shows Gank's date (Yapp dated the copy), a post only on Yapp or with no usable Gank date keeps Yapp's, and the list sorts by the date shown
+const dates = fs.mkdtempSync(path.join(os.tmpdir(), 'library-dates-'));
+const addDated = (dir: string, meta: object) => { fs.mkdirSync(path.join(dates, dir)); fs.writeFileSync(path.join(dates, dir, 'meta.json'), JSON.stringify({ type: 'published', visibility: 'public', tiers: [], files: [], ...meta })); };
+addDated('both', { id: 'on-both', title: 'on both', createdAt: '2026-10-01T00:00:00Z', platforms: { yapp: { id: 'on-both' }, gank: { id: 'g1', createdAt: '2025-07-01T09:30:00Z' } } });
+addDated('yapp-only', { id: 'yapp-only', title: 'yapp only', createdAt: '2026-10-16T00:00:00Z', platforms: { yapp: { id: 'yapp-only' } } });
+addDated('bad-gank-date', { id: 'bad', title: 'bad gank date', createdAt: '2026-10-02T00:00:00Z', platforms: { yapp: { id: 'bad' }, gank: { id: 'g2', createdAt: 'not a date' } } });
+addDated('gank-only', { id: 'g3', title: 'gank only', createdAt: '2026-06-08T00:00:00Z', platforms: { gank: { id: 'g3', createdAt: '2026-06-08T00:00:00Z' } } });
+addDated('old-format', { id: 'old', title: 'saved before platforms existed', createdAt: '2026-10-01T12:00:00Z' });
+const dated = listLibrary(dates).items;
+const dateOf = (id: string) => dated.find(item => item.id === id)?.createdAt;
+assert.strictEqual(dateOf('on-both'), '2025-07-01T09:30:00Z');
+assert.strictEqual(dateOf('yapp-only'), '2026-10-16T00:00:00Z');
+assert.strictEqual(dateOf('bad'), '2026-10-02T00:00:00Z');
+assert.strictEqual(dateOf('g3'), '2026-06-08T00:00:00Z');
+assert.strictEqual(dateOf('old'), '2026-10-01T12:00:00Z');
+assert.deepStrictEqual(dated.map(item => item.id), ['yapp-only', 'bad', 'old', 'g3', 'on-both']); // newest first by the date shown
+fs.rmSync(dates, { recursive: true });
+
+// folders take the date of the post: only a folder whose meta.json gives another date is renamed, never over an existing folder
+const named = fs.mkdtempSync(path.join(os.tmpdir(), 'library-rename-'));
+const addNamed = (dir: string, meta: object | null) => { fs.mkdirSync(path.join(named, dir)); if (meta) fs.writeFileSync(path.join(named, dir, 'meta.json'), JSON.stringify(meta)); fs.writeFileSync(path.join(named, dir, 'media-1.jpg'), 'x'); };
+addNamed('2026-10-01-copied-aaaa1111', { id: 'a', title: 'copied', createdAt: '2026-10-01T00:00:00Z', platforms: { yapp: { id: 'a' }, gank: { id: 'g', createdAt: '2025-07-01T09:30:00Z' } } }); // Yapp's copy date on the folder, Gank's date is the real one
+addNamed('2025-07-02-right-bbbb2222', { id: 'b', title: 'right', createdAt: '2026-10-01T00:00:00Z', platforms: { yapp: { id: 'b' }, gank: { id: 'g', createdAt: '2025-07-02T01:00:00Z' } } }); // already named for its date
+addNamed('2026-10-16-yapp-only-cccc3333', { id: 'c', title: 'yapp only', createdAt: '2026-10-16T00:00:00Z', platforms: { yapp: { id: 'c' } } });
+addNamed('2026-10-02-bad-date-dddd4444', { id: 'd', title: 'bad date', createdAt: '2026-10-02T00:00:00Z', platforms: { yapp: { id: 'd' }, gank: { id: 'g', createdAt: 'not a date' } } });
+addNamed('2026-10-03-taken-eeee5555', { id: 'e', title: 'taken', createdAt: '2026-10-03T00:00:00Z', platforms: { yapp: { id: 'e' }, gank: { id: 'g', createdAt: '2025-01-01T00:00:00Z' } } });
+addNamed('2025-01-01-taken-eeee5555', { id: 'e2', title: 'already there', createdAt: '2025-01-01T00:00:00Z' }); // the new name of the one above is in use
+addNamed('no-date-prefix', { id: 'f', title: 'no prefix', createdAt: '2026-10-04T00:00:00Z', platforms: { yapp: { id: 'f' }, gank: { id: 'g', createdAt: '2025-02-02T00:00:00Z' } } });
+addNamed('2026-10-05-no-meta-ffff6666', null);
+const plan = planDateRenames(named);
+assert.deepStrictEqual(plan, [{ from: '2026-10-01-copied-aaaa1111', to: '2025-07-01-copied-aaaa1111' }]); // everything else is left alone
+const result = applyDateRenames(named, plan);
+assert.strictEqual(result.done.length, 1);
+assert.deepStrictEqual(result.failed, []);
+assert.ok(fs.existsSync(path.join(named, '2025-07-01-copied-aaaa1111', 'media-1.jpg')), 'the folder and its files moved together');
+assert.ok(!fs.existsSync(path.join(named, '2026-10-01-copied-aaaa1111')));
+assert.deepStrictEqual(planDateRenames(named), []); // a second run has nothing left to do
+assert.deepStrictEqual(planDateRenames(path.join(named, 'missing')), []);
+const clash = applyDateRenames(named, [{ from: '2026-10-16-yapp-only-cccc3333', to: '2025-07-02-right-bbbb2222' }, { from: 'gone', to: 'anywhere' }]);
+assert.strictEqual(clash.done.length, 0); // never over an existing folder, and a missing one is reported, not thrown
+assert.strictEqual(clash.failed.length, 2);
+assert.ok(fs.existsSync(path.join(named, '2026-10-16-yapp-only-cccc3333')));
+fs.rmSync(named, { recursive: true });
+
+// folders get the post's date as their modified time, so "Date modified" sorts like the Library (Gank's date for a post on Gank)
+const stamped = fs.mkdtempSync(path.join(os.tmpdir(), 'library-stamp-'));
+const addStamped = (dir: string, meta: object | string) => { fs.mkdirSync(path.join(stamped, dir)); fs.writeFileSync(path.join(stamped, dir, 'meta.json'), typeof meta === 'string' ? meta : JSON.stringify(meta)); };
+addStamped('c-yapp', { id: 'c', createdAt: '2026-10-16T08:00:00Z', platforms: { yapp: { id: 'c' } } });
+addStamped('a-both', { id: 'a', createdAt: '2026-10-01T00:00:00Z', platforms: { yapp: { id: 'a' }, gank: { id: 'g', createdAt: '2025-07-01T09:30:00Z' } } });
+addStamped('b-gank', { id: 'b', createdAt: '2026-06-08T10:00:00Z', platforms: { gank: { id: 'b', createdAt: '2026-06-08T10:00:00Z' } } });
+addStamped('d-broken', '{not json');
+addStamped('e-no-date', { id: 'e' });
+const modified = (dir: string) => fs.statSync(path.join(stamped, dir)).mtime.toISOString();
+assert.strictEqual(stampPostDates(stamped), 3); // the broken and the dateless folders are left alone
+assert.strictEqual(modified('a-both'), '2025-07-01T09:30:00.000Z');
+assert.strictEqual(modified('b-gank'), '2026-06-08T10:00:00.000Z');
+assert.strictEqual(modified('c-yapp'), '2026-10-16T08:00:00.000Z');
+const byModified = fs.readdirSync(stamped).filter(name => ['a-both', 'b-gank', 'c-yapp'].includes(name)).sort((a, b) => fs.statSync(path.join(stamped, a)).mtimeMs - fs.statSync(path.join(stamped, b)).mtimeMs);
+assert.deepStrictEqual(byModified, ['a-both', 'b-gank', 'c-yapp']); // oldest first by Date modified
+assert.strictEqual(stampPostDates(stamped), 0); // nothing to change the second time
+fs.writeFileSync(path.join(stamped, 'a-both', 'media-1.jpg'), 'x'); // adding a file moves the folder's time to now
+assert.notStrictEqual(modified('a-both'), '2025-07-01T09:30:00.000Z');
+assert.strictEqual(stampPostDates(stamped), 1); // and the next run puts it back
+assert.strictEqual(modified('a-both'), '2025-07-01T09:30:00.000Z');
+assert.strictEqual(stampPostDates(path.join(stamped, 'missing')), 0);
+fs.rmSync(stamped, { recursive: true });
 
 fs.rmSync(root, { recursive: true });
 console.log('library tests passed');

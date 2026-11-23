@@ -37,8 +37,26 @@ for (const bad of ['{"visibility":"ppv"}', '{"visibility":"ppv","price":0}', '{"
 write('post.json', '{"visibility":"ppv","price":25000}');
 pkg = readPackage(dir);
 assert.strictEqual(pkg.price, 25000);
+assert.strictEqual(pkg.priceUsd, undefined);
+write('post.json', '{"visibility":"ppv","price":25000,"priceUsd":1.5}');
+assert.strictEqual(readPackage(dir).priceUsd, 1.5);
+write('post.json', '{"visibility":"ppv","price":25000,"priceUsd":1.505}');
+assert.throws(() => readPackage(dir), /priceUsd must be dollars/);
 assert.deepStrictEqual(pkg.tiers, []);
 
+// A post with its own title: Yapp posts the title alone, Gank and Patreon get the title and the caption; no title keeps the old behaviour
+assert.strictEqual(pkg.yappCaption, undefined);
+write('post.json', '{"visibility":"public","title":"  Hi there  "}');
+pkg = readPackage(dir);
+assert.deepStrictEqual([pkg.title, pkg.yappCaption, pkg.caption.startsWith('My title')], ['Hi there', 'Hi there', true]);
+write('caption.txt', '');
+assert.deepStrictEqual([readPackage(dir).title, readPackage(dir).caption], ['Hi there', '']); // an empty caption stays empty
+write('caption.txt', 'My title\nsecond line\n');
+
+write('post.json', '{"visibility":"public","categories":[" Feet ","PPV","Feet"]}');
+assert.deepStrictEqual(readPackage(dir).categories, ['Feet', 'PPV']);
+write('post.json', '{"visibility":"public","category":"Feet"}'); // the older single category still reads
+assert.deepStrictEqual(readPackage(dir).categories, ['Feet']);
 write('post.json', '{"visibility":"public"}');
 assert.strictEqual(readPackage(dir).price, undefined);
 assert.strictEqual(readPackage(dir).publishAt, undefined);

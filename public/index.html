@@ -15,7 +15,7 @@
   <a class="skip-link" href="#main">Skip to content</a>
   <div class="shell">
     <nav id="sidebar" class="sidebar" aria-label="Main">
-      <div class="side-brand"><img class="logo" src="/bot.ico" alt="" width="28" height="28"><b class="brand" translate="no">elt.Bot</b></div>
+      <div class="side-brand"><img class="logo" src="/bot.ico" alt="" width="28" height="28"><b class="brand" translate="no">elt.Bot</b><span class="status-line"><span id="connectionDot" class="dot"></span><span id="connectionText" class="nav-text">Connecting</span></span></div>
       <button id="menuButton" class="icon-button menu-button" type="button" aria-label="Menu" aria-expanded="false" aria-controls="sidebar"><span class="material-symbols-outlined" aria-hidden="true">menu</span></button>
 
       <p class="nav-group" id="navOverview">Overview</p>
@@ -31,6 +31,11 @@
         <li><a class="nav-link" href="#members" data-view="members"><span class="material-symbols-outlined" aria-hidden="true">workspace_premium</span><span class="nav-text">Members</span></a></li>
       </ul>
 
+      <p class="nav-group" id="navTools">Tools</p>
+      <ul class="nav" aria-labelledby="navTools">
+        <li><a class="nav-link" href="#discord" data-view="discord"><span class="material-symbols-outlined" aria-hidden="true">forum</span><span class="nav-text">Discord</span></a></li>
+      </ul>
+
       <p class="nav-group" id="navSystem">System</p>
       <ul class="nav" aria-labelledby="navSystem">
         <li><a class="nav-link" href="#activity" data-view="activity"><span class="material-symbols-outlined" aria-hidden="true">receipt_long</span><span class="nav-text">Activity</span></a></li>
@@ -38,10 +43,8 @@
       </ul>
 
       <div class="side-foot">
-        <a id="sessionState" class="chip warn" href="#settings" title="Yapp login">Checking Yapp</a>
-        <span class="status-line"><span id="connectionDot" class="dot"></span><span id="connectionText" class="nav-text">Connecting</span></span>
-        <button id="themeToggle" class="icon-button" type="button" aria-label="Switch to light mode" title="Switch theme"><span id="themeIcon" class="material-symbols-outlined" aria-hidden="true">light_mode</span></button>
         <button id="exitButton" class="icon-button" type="button" aria-label="Close dashboard" title="Close dashboard"><span class="material-symbols-outlined" aria-hidden="true">power_settings_new</span></button>
+        <button id="themeToggle" class="icon-button" type="button" aria-label="Switch to light mode" title="Switch theme"><span id="themeIcon" class="material-symbols-outlined" aria-hidden="true">light_mode</span></button>
       </div>
     </nav>
 
@@ -51,6 +54,7 @@
         <div id="platformSwitch" class="platform-switch" role="group" aria-label="Show data from" hidden>
           <button type="button" data-platform="yapp" aria-pressed="true">Yapp</button>
           <button type="button" data-platform="gank" aria-pressed="false">Gank</button>
+          <button type="button" data-platform="patreon" aria-pressed="true">Patreon</button>
         </div>
         <button id="newPost" type="button" class="button primary" aria-haspopup="dialog" title="Write a new post (press N)"><span class="material-symbols-outlined" aria-hidden="true">add</span>New post</button>
       </header>
@@ -92,11 +96,11 @@
           <div class="home-main">
             <div class="home-side">
               <div class="kpis">
-                <article class="kpi"><span id="kpiRevenueLabel" class="kpi-label">Revenue this month</span><b id="kpiRevenue" class="kpi-value">-</b><span id="kpiRevenueNote" class="note">As shown in Yapp Analytics</span></article>
+                <article class="kpi wide lead"><span id="kpiRevenueLabel" class="kpi-label">Revenue this month</span><b id="kpiRevenue" class="kpi-value">-</b><span id="kpiRevenueNote" class="note">As shown in Yapp Analytics</span></article>
                 <article class="kpi"><span class="kpi-label">Memberships</span><b id="kpiMemberships" class="kpi-value">-</b><span id="kpiMembershipsNote" class="note">Earned from your tiers</span></article>
                 <article class="kpi"><span class="kpi-label">Pay per view</span><b id="kpiPpv" class="kpi-value">-</b><span id="kpiPpvNote" class="note">Posts unlocked</span></article>
                 <article class="kpi"><span class="kpi-label">Products</span><b id="kpiProducts" class="kpi-value">-</b><span id="kpiProductsNote" class="note">Shop sales</span></article>
-                <article class="kpi"><span id="kpiMembersLabel" class="kpi-label">Active members</span><b id="kpiMembers" class="kpi-value">0</b><span id="kpiMembersNote" class="note">Across your tiers</span></article>
+                <article class="kpi wide"><span id="kpiMembersLabel" class="kpi-label">Active members</span><b id="kpiMembers" class="kpi-value">0</b><span id="kpiMembersNote" class="note">Across your tiers</span></article>
                 <article class="kpi"><span id="kpiScheduledLabel" class="kpi-label">Scheduled</span><b id="kpiScheduled" class="kpi-value">0</b><span id="kpiScheduledNote" class="note">Nothing scheduled</span></article>
               </div>
               <section class="panel" aria-labelledby="earnTitle">
@@ -112,7 +116,7 @@
               <div class="panel-head"><h2 id="perfTitle">Library</h2><a class="link-button" href="#posts">See all</a></div>
               <div class="table-head cols-2" aria-hidden="true"><span>Post</span><span>Posted on</span></div>
               <div id="homePerformance" class="rows"></div>
-              <div class="panel-foot"><span id="homeLibraryCount" class="note"></span><span class="note legend-on" aria-hidden="true">Y is Yapp, G is Gank</span></div>
+              <div class="panel-foot"><span id="homeLibraryCount" class="note"></span></div>
             </section>
           </div>
         </section>
@@ -179,12 +183,86 @@
         <!-- Members -->
         <section id="view-members" class="view" aria-label="Members" hidden>
           <section class="panel fill">
-            <div class="panel-head"><h2>Membership tiers</h2><span id="tierFetched" class="note"></span><button id="tierRefreshPage" type="button" class="button small">Refresh tiers</button></div>
+            <div class="panel-head"><h2>Membership tiers</h2><button id="tierRefreshPage" type="button" class="button small">Refresh tiers</button></div>
             <div id="tierCards" class="tier-cards"></div>
           </section>
         </section>
 
         <!-- Activity -->
+        <section id="view-discord" class="view settings" aria-label="Discord" hidden>
+          <p id="discordAlert" class="notice-line" role="alert" hidden></p>
+          <div id="discordBotGroup" class="set-group" role="group" aria-labelledby="discordBotTitle">
+            <div class="set-intro"><h2 id="discordBotTitle">Bot</h2></div>
+            <div class="set-list">
+              <article class="set-row" aria-labelledby="discordConnTitle">
+                <span class="plat on set-mark" aria-hidden="true"><span class="material-symbols-outlined">smart_toy</span></span>
+                <div class="set-main">
+                  <div class="set-title"><h3 id="discordConnTitle">Connection</h3><span id="discordChip" class="chip warn">Needs token</span></div>
+                  <p id="discordMessage" role="status"></p>
+                  <div id="discordFields">
+                  <div class="set-field">
+                    <label for="discordToken" class="field-label">Bot token</label>
+                    <input id="discordToken" type="password" class="text-input" autocomplete="off" spellcheck="false" placeholder="Paste the bot token">
+                  </div>
+                  <div class="set-field">
+                    <label for="discordChannel" class="field-label">Channel ID</label>
+                    <input id="discordChannel" type="text" class="text-input" inputmode="numeric" autocomplete="off" spellcheck="false" placeholder="Where the bot posts">
+                  </div>
+                  </div>
+                </div>
+                <div class="set-actions">
+                  <button id="discordSave" type="button" class="button primary">Save</button>
+                  <button id="discordTest" type="button" class="button" hidden>Send test</button>
+                  <button id="discordChange" type="button" class="button" hidden>Change</button>
+                </div>
+              </article>
+            </div>
+          </div>
+
+          <div id="discordFeaturesGroup" class="set-group" role="group" aria-labelledby="discordFeaturesTitle">
+            <div class="set-intro"><h2 id="discordFeaturesTitle">Features</h2></div>
+            <div class="set-list">
+              <article id="announcePanel" class="set-row" aria-labelledby="announceTitle">
+                <span class="plat on set-mark" aria-hidden="true"><span class="material-symbols-outlined">campaign</span></span>
+                <div class="set-main">
+                  <div class="set-title"><h3 id="announceTitle">New posts</h3></div>
+                  <p id="announceText" class="note" role="status"></p>
+                </div>
+                <div class="set-actions">
+                  <button id="announceSend" type="button" class="button primary" hidden>Announce</button>
+                  <button id="announceSkip" type="button" class="button" hidden>Skip them</button>
+                </div>
+              </article>
+              <article id="welcomePanel" class="set-row" aria-labelledby="welcomeTitle">
+                <span class="plat on set-mark" aria-hidden="true"><span class="material-symbols-outlined">waving_hand</span></span>
+                <div class="set-main">
+                  <div class="set-title"><h3 id="welcomeTitle">Welcome new members</h3><span id="welcomeChip" class="chip plain">Off</span></div>
+                  <p id="welcomeText" class="note" role="status"></p>
+                </div>
+                <div class="set-actions">
+                  <button id="welcomeToggle" type="button" class="button primary">Turn on</button>
+                  <button id="welcomePreview" type="button" class="button">Preview</button>
+                </div>
+              </article>
+              <article id="modPanel" class="set-row" aria-labelledby="modTitle">
+                <span class="plat on set-mark" aria-hidden="true"><span class="material-symbols-outlined">shield</span></span>
+                <div class="set-main">
+                  <div class="set-title"><h3 id="modTitle">Forbidden channel</h3><span id="modChip" class="chip plain">Off</span></div>
+                  <p id="modText" class="note" role="status"></p>
+                  <div class="set-field">
+                    <label for="modChannels" class="field-label">Channel ID</label>
+                    <input id="modChannels" type="text" class="text-input" inputmode="numeric" autocomplete="off" spellcheck="false" placeholder="One or more IDs, separated by commas">
+                  </div>
+                </div>
+                <div class="set-actions">
+                  <button id="modToggle" type="button" class="button primary">Turn on</button>
+                  <button id="modWarning" type="button" class="button">Post the warning</button>
+                </div>
+              </article>
+            </div>
+          </div>
+        </section>
+
         <section id="view-activity" class="view" aria-label="Activity" hidden>
           <section class="panel fill">
             <div class="panel-head"><h2>Activity</h2><span class="state"><span id="botState">idle</span></span><button id="clearLog" class="link-button" type="button" title="Clear this list">Clear</button></div>
@@ -196,15 +274,13 @@
         <section id="view-settings" class="view settings" aria-label="Settings" hidden>
           <div class="set-group" role="group" aria-labelledby="accountsTitle">
             <div class="set-intro">
-              <h2 id="accountsTitle">Accounts</h2>
-              <p>Connect each platform once and the app can read your tiers, earnings and posts.</p>
+              <h2 id="accountsTitle">Accounts<span class="info material-symbols-outlined" tabindex="0" role="img" aria-label="Connect each platform once and the app can read your tiers, earnings and posts." title="Connect each platform once and the app can read your tiers, earnings and posts.">info</span></h2>
             </div>
             <div class="set-list">
               <article class="set-row" aria-labelledby="loginTitle">
                 <span class="plat on set-mark" aria-hidden="true">Y</span>
                 <div class="set-main">
-                  <div class="set-title"><h3 id="loginTitle">Yapp</h3><span id="loginChip" class="chip warn">Needs login</span></div>
-                  <p id="sessionText" class="set-text">Sign in to Yapp once. After that the app loads your tiers, backs up your posts and posts for you.</p>
+                  <div class="set-title"><h3 id="loginTitle">Yapp</h3><span id="loginChip" class="chip warn">Needs login</span><span id="sessionText" class="info material-symbols-outlined" tabindex="0" role="img" aria-label="Sign in to Yapp once. After that the app loads your tiers, backs up your posts and posts for you." title="Sign in to Yapp once. After that the app loads your tiers, backs up your posts and posts for you.">info</span></div>
                   <p id="sessionMessage" role="status"></p>
                   <details class="more">
                     <summary>Sign in with Google instead</summary>
@@ -223,8 +299,7 @@
               <article class="set-row" aria-labelledby="gankTitle">
                 <span class="plat on set-mark" aria-hidden="true">G</span>
                 <div class="set-main">
-                  <div class="set-title"><h3 id="gankTitle">Gank</h3><span id="gankChip" class="chip warn">Needs login</span></div>
-                  <p id="gankText" class="set-text">Sign in to Gank once. After that the app reads your tiers and earnings next to Yapp's.</p>
+                  <div class="set-title"><h3 id="gankTitle">Gank</h3><span id="gankChip" class="chip warn">Needs login</span><span id="gankText" class="info material-symbols-outlined" tabindex="0" role="img" aria-label="Sign in to Gank once. After that the app reads your tiers and earnings next to Yapp's." title="Sign in to Gank once. After that the app reads your tiers and earnings next to Yapp's.">info</span></div>
                   <p id="gankMessage" role="status"></p>
                   <details id="gankSteps" class="more">
                     <summary>Sign in with Google instead</summary>
@@ -246,20 +321,44 @@
                   <button id="gankRefresh" type="button" class="button" hidden>Refresh now</button>
                 </div>
               </article>
+              <article class="set-row" aria-labelledby="patreonTitle">
+                <span class="plat on set-mark" aria-hidden="true">P</span>
+                <div class="set-main">
+                  <div class="set-title"><h3 id="patreonTitle">Patreon</h3><span id="patreonChip" class="chip warn">Needs token</span><span id="patreonText" class="info material-symbols-outlined" tabindex="0" role="img" aria-label="Add your Creator's Access Token from patreon.com/portal to read your tiers and patrons." title="Add your Creator's Access Token from patreon.com/portal to read your tiers and patrons.">info</span></div>
+                  <p id="patreonMessage" role="status"></p>
+                  <div class="set-field">
+                    <label for="patreonToken" class="field-label">Access token</label>
+                    <div class="set-field-row">
+                      <input id="patreonToken" type="password" class="text-input" autocomplete="off" spellcheck="false" placeholder="Paste the token">
+                      <button id="patreonSave" type="button" class="button primary">Save</button>
+                    </div>
+                  </div>
+                  <div class="set-field">
+                    <label for="patreonCookie" class="field-label">Session cookie, to post<span class="info material-symbols-outlined" tabindex="0" role="img" aria-label="It is in your browser's cookies for patreon.com, and it expires." title="It is in your browser's cookies for patreon.com, and it expires.">info</span></label>
+                    <div class="set-field-row">
+                      <input id="patreonCookie" type="password" class="text-input" autocomplete="off" spellcheck="false" placeholder="Paste the session_id value">
+                      <button id="patreonCookieSave" type="button" class="button">Save</button>
+                    </div>
+                    <p id="patreonCookieMessage" role="status"></p>
+                  </div>
+                </div>
+                <div class="set-actions">
+                  <button id="patreonRefresh" type="button" class="button" hidden>Refresh now</button>
+                </div>
+              </article>
             </div>
           </div>
 
           <div class="set-group" role="group" aria-labelledby="backupTitle">
             <div class="set-intro">
-              <h2 id="backupTitle">Backup</h2>
-              <p>Keep a copy of every post on this computer.</p>
+              <h2 id="backupTitle">Backup<span class="info material-symbols-outlined" tabindex="0" role="img" aria-label="Keep a copy of every post on this computer." title="Keep a copy of every post on this computer.">info</span></h2>
             </div>
             <div class="set-list">
               <article class="set-row" aria-labelledby="backupName">
                 <span class="set-mark set-mark-icon" aria-hidden="true"><span class="material-symbols-outlined">cloud_download</span></span>
                 <div class="set-main">
-                  <div class="set-title"><h3 id="backupName">Back up posts</h3><span id="backupChip" class="chip plain">0 backed up</span></div>
-                  <p id="backupText" class="set-text">Saves each post from Yapp and Gank into the Content folder, with its media and details such as audience, tiers, price, dates and sales. A post on both is saved once, and posts already saved are skipped, so run it whenever you want to catch up.</p>
+                  <div class="set-title"><h3 id="backupName">Back up posts</h3><span id="backupChip" class="chip plain">0 backed up</span><span class="info material-symbols-outlined" tabindex="0" role="img" aria-label="Saves each post from Yapp and Gank into the Content folder, with its media and details such as audience, tiers, price, dates and sales. A post on both is saved once, and posts already saved are skipped, so run it whenever you want to catch up." title="Saves each post from Yapp and Gank into the Content folder, with its media and details such as audience, tiers, price, dates and sales. A post on both is saved once, and posts already saved are skipped, so run it whenever you want to catch up.">info</span></div>
+                  
                   <p id="backupStatus" role="status"></p>
                   <p id="backupLegacy" class="note" hidden></p>
                   <details class="more">
@@ -279,18 +378,43 @@
             </div>
           </div>
 
-          <p class="set-privacy"><span class="material-symbols-outlined" aria-hidden="true">lock</span>Logins stay on this computer, in data/sessions, and the app never sees your passwords. Signing out of a platform or changing its password ends its login.</p>
+          <p class="set-privacy" title="Logins stay on this computer, in data/sessions, and the app never sees your passwords. Signing out of a platform or changing its password ends its login."><span class="material-symbols-outlined" aria-hidden="true">lock</span>Logins stay on this computer</p>
         </section>
       </main>
     </div>
   </div>
 
-  <dialog id="postDialog" class="dialog post-dialog" aria-labelledby="postDialogTitle">
-    <div class="panel-head">
-      <h2 id="postDialogTitle">Post</h2>
-      <button id="closePost" type="button" class="icon-button" aria-label="Close" title="Close"><span class="material-symbols-outlined" aria-hidden="true">close</span></button>
+  <dialog id="offlineDialog" class="dialog offline-dialog" aria-labelledby="offlineTitle">
+    <div class="offline-card">
+      <span class="material-symbols-outlined offline-icon" aria-hidden="true">power_off</span>
+      <h2 id="offlineTitle" class="ask-title">The dashboard is turned off</h2>
+      <p class="note" role="status">Waiting for it to come back…</p>
     </div>
-    <div id="postDialogBody" class="post-body"></div>
+  </dialog>
+
+  <dialog id="askDialog" class="dialog ask-dialog" aria-labelledby="askTitle">
+    <form method="dialog" class="ask-form">
+      <h2 id="askTitle" class="ask-title"></h2>
+      <p id="askMessage" class="ask-message" hidden></p>
+      <dl id="askRows" class="ask-rows" hidden></dl>
+      <div class="ask-actions">
+        <button type="submit" value="cancel" class="button">Cancel</button>
+        <button id="askOk" type="submit" value="ok" class="button primary">OK</button>
+      </div>
+    </form>
+  </dialog>
+
+  <dialog id="postDialog" class="dialog post-dialog" aria-labelledby="postDialogTitle">
+    <button id="closePost" type="button" class="icon-button post-close" aria-label="Close" title="Close"><span class="material-symbols-outlined" aria-hidden="true">close</span></button>
+    <article class="post-card">
+      <header class="post-top">
+        <span id="postAvatar" class="post-avatar" aria-hidden="true"></span>
+        <div class="post-author"><b id="postAuthor"></b><span id="postDate" class="post-when"></span></div>
+        <span id="postWhere" class="post-where"></span>
+      </header>
+      <h2 id="postDialogTitle" class="post-heading"></h2>
+      <div id="postDialogBody" class="post-body"></div>
+    </article>
   </dialog>
 
   <dialog id="composerDialog" class="dialog composer-dialog" aria-labelledby="composerTitle">
@@ -303,15 +427,18 @@
       <p id="loginNote" class="notice-line" hidden>Yapp is not connected yet. <a href="#settings" id="loginFromComposer">Connect Yapp</a></p>
       <div class="composer-grid">
         <div class="composer-main">
+          <input id="postTitle" class="post-title" type="text" maxlength="200" placeholder="Post title" aria-label="Post title" autocomplete="off">
           <div class="field caption">
-            <textarea id="postCaption" maxlength="5000" placeholder="Write your post. The first line is the title." aria-label="Post content"></textarea>
+            <textarea id="postCaption" maxlength="5000" placeholder="Write the caption. Yapp posts only the title; Gank and Patreon show both." aria-label="Caption"></textarea>
             <span id="captionCount" class="note caption-count">0 / 5,000</span>
           </div>
-          <div id="media" class="media" aria-label="Photos and videos on this post"></div>
-          <div class="upload-foot">
-            <input id="postFiles" type="file" multiple accept="image/*,video/*" hidden>
-            <span id="fileCount" class="note">No files</span>
-            <button id="clearFiles" type="button" class="link-button" hidden>Clear</button>
+          <div class="upload-card">
+            <div id="media" class="media" aria-label="Photos and videos on this post"></div>
+            <div class="upload-foot">
+              <input id="postFiles" type="file" multiple accept="image/*,video/*" hidden>
+              <span id="fileCount" class="note">No files</span>
+              <button id="clearFiles" type="button" class="link-button" hidden>Clear</button>
+            </div>
           </div>
         </div>
 
@@ -330,7 +457,6 @@
                 <button type="button" role="option" data-value="ppv"><span class="material-symbols-outlined" aria-hidden="true">image</span><span><b>Pay per view</b><small>Unlocked with a one-time payment</small></span></button>
               </div>
             </div>
-            <p id="audienceHint" class="note hint"></p>
             <div hidden>
               <input type="radio" name="visibility" value="members" checked>
               <input type="radio" name="visibility" value="ppv">
@@ -340,21 +466,35 @@
             </div>
             <div class="detail">
               <div id="tierBox" class="tiers">
-                <div class="tier-head"><span id="tierLabel" class="field-label">Tiers that can see it</span><button id="tierRefresh" type="button" class="link-button js-refresh-tiers" title="Read your tiers from Yapp again">Refresh</button></div>
+                <div class="tier-head"><span id="tierLabel" class="field-label">Select tiers</span><button id="tierRefresh" type="button" class="link-button js-refresh-tiers" title="Read your tiers from Yapp again">Refresh</button></div>
                 <div class="select">
                   <button id="tierButton" type="button" class="select-button" aria-haspopup="true" aria-expanded="false" aria-labelledby="tierLabel tierValue">
                     <span id="tierValue">All tiers</span>
                     <span class="material-symbols-outlined chevron" aria-hidden="true">expand_more</span>
                   </button>
-                  <div id="tierList" class="select-menu tier-menu" role="group" aria-labelledby="tierLabel" hidden></div>
+                  <div id="tierList" class="select-menu tier-menu" role="group" aria-labelledby="tierLabel"></div>
                 </div>
                 <span id="tierNote" role="status"></span>
               </div>
-              <label id="priceBox" class="price" hidden>
-                <span class="prefix">Rp</span>
-                <input id="postPrice" type="number" min="1" step="1" inputmode="numeric" placeholder="25000" aria-label="Price in rupiah">
-                <span class="note">Yapp's docs list a minimum of Rp20,000. Your account may differ.</span>
-              </label>
+              <div id="priceBox" class="price" hidden>
+                <label class="price-field"><span class="prefix">IDR</span><input id="postPrice" type="number" min="1" step="1" inputmode="numeric" placeholder="25000" aria-label="Price in rupiah, for Yapp"></label>
+                <label class="price-field"><span class="prefix">USD</span><input id="postPriceUsd" type="number" min="0.01" step="0.01" inputmode="decimal" placeholder="1.50" aria-label="Price in dollars, for Gank and Patreon"></label>
+              </div>
+            </div>
+          </section>
+
+          <section id="categoryCard" class="side-card" hidden>
+            <label for="postCategory" class="side-title">Categories</label>
+            <div id="categoryChips" class="chip-tags"></div>
+            <select id="postCategory" class="select-button category-add"><option value="">Add or select categories</option></select>
+          </section>
+
+          <section id="targetCard" class="side-card">
+            <span id="targetLabel" class="side-title">Post to</span>
+            <div id="targetPills" class="platform-switch composer-pills" role="group" aria-labelledby="targetLabel">
+              <button type="button" data-target="yapp" aria-pressed="true">Yapp</button>
+              <button type="button" data-target="ganknow" aria-pressed="true">Gank</button>
+              <button type="button" data-target="patreon" aria-pressed="false">Patreon</button>
             </div>
           </section>
 
@@ -387,14 +527,12 @@
               </div>
               <input id="postWhen" type="hidden">
             </div>
-            <p id="scheduleNote" class="note hint" hidden>Yapp publishes it for you, even if this app is closed.</p>
           </section>
 
           <div class="side-actions">
             <p id="postMessage" role="status"></p>
             <button id="postLive" type="submit" class="button primary publish">Publish</button>
             <button id="postPreview" type="button" class="button" title="Checks the post and posts nothing">Preview</button>
-            <p class="note hint">Preview checks your post and sends nothing.</p>
           </div>
         </aside>
       </div>
@@ -407,6 +545,13 @@
     <button id="toastClose" type="button" class="link-button" aria-label="Dismiss">Dismiss</button>
   </div>
 
-  <script src="/app.js"></script>
+  <script src="/core.js"></script>
+  <script src="/shell.js"></script>
+  <script src="/earnings.js"></script>
+  <script src="/screens.js"></script>
+  <script src="/forms.js"></script>
+  <script src="/composer.js"></script>
+  <script src="/boot.js"></script>
+  <script src="/discord.js"></script>
 </body>
 </html>

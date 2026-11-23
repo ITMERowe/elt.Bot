@@ -24,6 +24,7 @@ export interface GankPost {
   createdAt: string;
   publishAt: string | null;
   pinned: boolean;
+  categories: string[]; // Gank's post categories by name; a post can be in several
   likes: number;
   shares: number;
   comments: number;
@@ -63,7 +64,7 @@ export function ensurePlatforms(meta: any): any {
   return meta;
 }
 // The Gank half of a saved post (dollars). `files` lists extra media only Gank has (a different copy of a file); null means Gank's files are the saved ones.
-export const gankRecord = (post: GankPost, files: string[] | null, differs?: string[]) => ({ ...(differs?.length ? { differs } : {}), id: post.id, title: post.title, visibility: post.audience, tiers: post.tiers, price: post.price, currency: 'USD', createdAt: post.createdAt, publishAt: post.publishAt, pinned: post.pinned, likes: post.likes, shares: post.shares, comments: post.comments, files });
+export const gankRecord = (post: GankPost, files: string[] | null, differs?: string[]) => ({ ...(differs?.length ? { differs } : {}), id: post.id, title: post.title, visibility: post.audience, tiers: post.tiers, price: post.price, currency: 'USD', createdAt: post.createdAt, publishAt: post.publishAt, pinned: post.pinned, categories: post.categories, likes: post.likes, shares: post.shares, comments: post.comments, files });
 
 // A post from Gank's /v1/posts, in the shape the rest of the bot uses.
 export function normalizeGankPost(raw: any): GankPost {
@@ -79,6 +80,7 @@ export function normalizeGankPost(raw: any): GankPost {
     createdAt: String(raw.createdAt ?? ''),
     publishAt: raw.publishAt ? String(raw.publishAt) : null,
     pinned: !!raw.isPinned,
+    categories: (raw.postTags ?? []).map((tag: any) => decodeHtml(tag?.name).trim()).filter(Boolean),
     likes: num(raw.postSummary?.count_like),
     shares: num(raw.postSummary?.count_share),
     comments: num(raw.postSummary?.count_comment),

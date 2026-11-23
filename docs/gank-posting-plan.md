@@ -1,6 +1,8 @@
 # Plan: post to Gank from the composer
 
-Goal: one composer post goes to Yapp and/or Gank. Today only Yapp is built (`src/hub/publish.ts` lists `ganknow` in `NOT_BUILT`).
+**Status 2026-11-23: built and in use.** `publishers/gank.ts` and `gankPlan.ts` post from the composer and `publish.ts` (members, public, pay per view, several categories, scheduling not sent live); the sections below are the original plan and the notes from capturing Gank's editor. Patreon followed the same way (see patreon-knowledge.md).
+
+Goal: one composer post goes to Yapp, Gank and Patreon.
 
 ## 1. Find Gank's create-post call (about 30 min, needs the Claude browser)
 - Sign in to the Gank dashboard in the built-in browser (session in `data/sessions/gank.json`).

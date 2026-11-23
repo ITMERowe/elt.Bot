@@ -2,6 +2,7 @@ import * as fs from 'fs';
 import * as path from 'path';
 import { audienceText, MEDIA_FILE, Visibility } from './outbox';
 import { matchingTitle } from './merge';
+import { humanFolder, uniqueName } from './folderNames';
 
 const IMAGE_FILE = /\.(jpe?g|jfif|png|gif|webp|bmp)$/i;
 
@@ -23,6 +24,9 @@ export interface LibraryItem {
   currency: 'IDR' | 'USD'; // what price is in: rupiah for a post saved from Yapp, dollars for one that is only on Gank
   yapp: boolean; // live on Yapp (it has a Yapp record and Yapp still lists it)
   gank: boolean; // live on Gank
+  gankId: string | null; // the post's id on Gank (its link is ganknow.com/post/<id>)
+  gankPinned: boolean;
+  patreon: boolean; // posted to Patreon by this app (see patreonLinks.ts)
   needsReview: boolean; // a Gank post that could be one of several saved posts
   gankAudience: { visibility: Visibility; tiers: string[]; price: number | null } | null; // the audience on Gank, which can differ from the Yapp one above (members on one, pay per view on the other)
   differs: string[]; // how the Gank copy differs from the saved post (audience, number of files), when they are the same post uploaded differently
@@ -98,11 +102,138 @@ export function readPost(contentDir: string, dir: string): { caption: string; fi
 
 // The title to show for a saved post: for a post on both platforms, the part Yapp's caption and Gank's title agree on;
 // for one only on Gank, Gank's title; otherwise the first line of the caption.
-function headingOf(meta: any): string {
+export function headingOf(meta: any): string {
   const gankTitle = typeof meta.platforms?.gank?.title === 'string' ? meta.platforms.gank.title.trim() : '';
   const onYapp = meta.platforms ? !!meta.platforms.yapp : true;
   if (!gankTitle) return meta.title || 'Untitled';
   return onYapp ? matchingTitle(String(meta.title ?? ''), gankTitle) || 'Untitled' : gankTitle;
+}
+
+// The date of a post. One that is on Gank takes Gank's date: it was first posted there, and Yapp, started months later, dates a copied post the day it was copied (157 of this library's posts say 2026-10-01).
+export const postedOn = (meta: any): string => {
+  const gank = meta.platforms?.gank?.createdAt;
+  return typeof gank === 'string' && Number.isFinite(Date.parse(gank)) ? gank : meta.createdAt || '';
+};
+
+// meta.json path -> what it parsed to, kept while the file's modified time is the same ('legacy': no id, null: unreadable)
+type Parsed ={ mtime: number; item: LibraryItem | 'legacy' | null };
+let parsed = new Map<string, Parsed>();
+
+function itemFrom(dir: string, metaFile: string): LibraryItem | 'legacy' | null {
+  try {
+    const meta = JSON.parse(fs.readFileSync(metaFile, 'utf8'));
+    if (!meta.id) return 'legacy';
+    const names: string[] = Array.isArray(meta.files) ? meta.files.filter((file: unknown) => typeof file === 'string') : [];
+    const cover = names.find(file => IMAGE_FILE.test(file)) || names.find(file => MEDIA_FILE.test(file)) || null;
+    return {
+      dir,
+      id: meta.id,
+      title: meta.title || 'Untitled',
+      heading: headingOf(meta),
+      type: meta.type || 'published',
+      visibility: meta.visibility,
+      audience: audienceText(meta.visibility, meta.tiers, meta.price),
+      tiers: Array.isArray(meta.tiers) ? meta.tiers.filter((tier: unknown) => typeof tier === 'string') : [],
+      price: meta.price ?? null,
+      createdAt: postedOn(meta),
+      files: Array.isArray(meta.files) ? meta.files.length : 0,
+      cover,
+      currency: meta.currency === 'USD' ? 'USD' : 'IDR',
+      yapp: (meta.platforms ? !!meta.platforms.yapp : true) && !meta.removedFromYapp, // a post saved before platforms existed is a Yapp post
+      gank: !!meta.platforms?.gank && !meta.platforms.gank.removedAt,
+      gankId: typeof meta.platforms?.gank?.id === 'string' ? meta.platforms.gank.id : null,
+      gankPinned: !!meta.platforms?.gank?.pinned,
+      patreon: !!meta.platforms?.patreon?.id,
+      needsReview: !!meta.needsReview,
+      gankAudience: meta.platforms?.gank && ['public', 'members', 'ppv'].includes(meta.platforms.gank.visibility) ? { visibility: meta.platforms.gank.visibility, tiers: Array.isArray(meta.platforms.gank.tiers) ? meta.platforms.gank.tiers : [], price: typeof meta.platforms.gank.price === 'number' ? meta.platforms.gank.price : null } : null,
+      differs: Array.isArray(meta.platforms?.gank?.differs) ? meta.platforms.gank.differs.filter((text: unknown) => typeof text === 'string') : [],
+      removed: typeof meta.removedFromYapp === 'string' ? meta.removedFromYapp : null,
+      sales: typeof meta.sales === 'number' ? meta.sales : null,
+      revenue: typeof meta.revenue === 'number' ? meta.revenue : null
+    };
+  } catch {
+    return null; // an unreadable meta.json is skipped rather than breaking the list
+  }
+}
+
+// The date at the start of a folder name ("2026-10-01-title-1a2b3c4d") is the post's date, so the folders sort the way the
+// Library does. A folder is renamed when its meta.json gives another date (see postedOn); nothing is renamed over an existing
+// folder, and a name that does not start with a date is left alone.
+export interface FolderRename { from: string; to: string }
+export function planDateRenames(postsDir: string): FolderRename[] {
+  if (!fs.existsSync(postsDir)) return [];
+  const taken = new Set(fs.readdirSync(postsDir));
+  const plan: FolderRename[] = [];
+  for (const entry of fs.readdirSync(postsDir, { withFileTypes: true })) {
+    if (!entry.isDirectory() || !/^\d{4}-\d{2}-\d{2}-/.test(entry.name)) continue;
+    let date: string;
+    try { date = postedOn(JSON.parse(fs.readFileSync(path.join(postsDir, entry.name, 'meta.json'), 'utf8'))).slice(0, 10); } catch { continue; }
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(date) || entry.name.startsWith(date + '-')) continue;
+    const to = date + entry.name.slice(10);
+    if (taken.has(to)) continue;
+    taken.add(to);
+    plan.push({ from: entry.name, to });
+  }
+  return plan;
+}
+
+// The readable name every folder should have, "<date> <Title>" (see folderNames.ts). `describe` says what a folder's meta.json calls its date and
+// title: for a post the Library's own date and heading, for a product Gank's release date and title. A folder that has no readable name yet, or
+// whose date or title changed (a Gank copy was merged in), is planned for a rename; names stay unique, and nothing is renamed over another folder.
+export function planHumanRenames(folder: string, describe: (meta: any) => { date: string; title: string }): FolderRename[] {
+  if (!fs.existsSync(folder)) return [];
+  const taken = new Set(fs.readdirSync(folder).map(name => name.toLowerCase()));
+  const plan: FolderRename[] = [];
+  const entries: { name: string; want: string }[] = [];
+  for (const entry of fs.readdirSync(folder, { withFileTypes: true })) {
+    if (!entry.isDirectory()) continue;
+    try {
+      const { date, title } = describe(JSON.parse(fs.readFileSync(path.join(folder, entry.name, 'meta.json'), 'utf8')));
+      if (/^\d{4}-\d{2}-\d{2}$/.test(date.slice(0, 10))) entries.push({ name: entry.name, want: humanFolder(date, title) });
+    } catch { continue; } // no usable meta.json: left alone
+  }
+  for (const { name, want } of entries.sort((a, b) => a.want.localeCompare(b.want))) {
+    // already right: the wanted name, or the wanted name with a (2), (3) after it
+    if (name === want || (name.startsWith(want + ' (') && /^\(\d+\)$/.test(name.slice(want.length + 1)))) continue;
+    taken.delete(name.toLowerCase());
+    const to = uniqueName(want, taken);
+    taken.add(to.toLowerCase());
+    plan.push({ from: name, to });
+  }
+  return plan;
+}
+
+// Sets each post folder's modified time to the post's date (with the time of day), so sorting the folders by "Date modified" in
+// Explorer gives the same order as the Library. Windows moves a folder's modified time to now whenever something is added or
+// renamed inside it, which a backup does, so this runs again at the end of every backup. Returns how many folders it changed.
+export function stampPostDates(postsDir: string): number {
+  if (!fs.existsSync(postsDir)) return 0;
+  let stamped = 0;
+  for (const entry of fs.readdirSync(postsDir, { withFileTypes: true })) {
+    if (!entry.isDirectory()) continue;
+    const folder = path.join(postsDir, entry.name);
+    try {
+      const when = new Date(postedOn(JSON.parse(fs.readFileSync(path.join(folder, 'meta.json'), 'utf8'))));
+      if (Number.isNaN(when.getTime()) || Math.abs(fs.statSync(folder).mtimeMs - when.getTime()) < 2000) continue;
+      fs.utimesSync(folder, when, when);
+      stamped++;
+    } catch { /* no usable meta.json or date: left as it is */ }
+  }
+  return stamped;
+}
+
+// Renames what the plan lists. One that fails (a file open in another program, say) is reported and the rest carry on.
+export function applyDateRenames(postsDir: string, plan: FolderRename[]): { done: FolderRename[]; failed: { from: string; error: string }[] } {
+  const done: FolderRename[] = [];
+  const failed: { from: string; error: string }[] = [];
+  for (const rename of plan) {
+    try {
+      if (fs.existsSync(path.join(postsDir, rename.to))) throw new Error('a folder with the new name already exists');
+      fs.renameSync(path.join(postsDir, rename.from), path.join(postsDir, rename.to));
+      done.push(rename);
+    } catch (error) { failed.push({ from: rename.from, error: error instanceof Error ? error.message : String(error) }); }
+  }
+  return { done, failed };
 }
 
 export function listLibrary(contentDir: string): { items: LibraryItem[]; legacy: number } {
@@ -110,41 +241,18 @@ export function listLibrary(contentDir: string): { items: LibraryItem[]; legacy:
   let legacy = 0;
   if (!fs.existsSync(contentDir)) return { items, legacy };
 
+  const next = new Map<string, Parsed>();
   for (const entry of fs.readdirSync(contentDir, { withFileTypes: true })) {
+    if (!entry.isDirectory()) continue;
     const metaFile = path.join(contentDir, entry.name, 'meta.json');
-    if (!entry.isDirectory() || !fs.existsSync(metaFile)) continue;
-    try {
-      const meta = JSON.parse(fs.readFileSync(metaFile, 'utf8'));
-      if (!meta.id) { legacy++; continue; }
-      const names: string[] = Array.isArray(meta.files) ? meta.files.filter((file: unknown) => typeof file === 'string') : [];
-      const cover = names.find(file => IMAGE_FILE.test(file)) || names.find(file => MEDIA_FILE.test(file)) || null;
-      items.push({
-        dir: entry.name,
-        id: meta.id,
-        title: meta.title || 'Untitled',
-        heading: headingOf(meta),
-        type: meta.type || 'published',
-        visibility: meta.visibility,
-        audience: audienceText(meta.visibility, meta.tiers, meta.price),
-        tiers: Array.isArray(meta.tiers) ? meta.tiers.filter((tier: unknown) => typeof tier === 'string') : [],
-        price: meta.price ?? null,
-        createdAt: meta.createdAt || '',
-        files: Array.isArray(meta.files) ? meta.files.length : 0,
-        cover,
-        currency: meta.currency === 'USD' ? 'USD' : 'IDR',
-        yapp: (meta.platforms ? !!meta.platforms.yapp : true) && !meta.removedFromYapp, // a post saved before platforms existed is a Yapp post
-        gank: !!meta.platforms?.gank && !meta.platforms.gank.removedAt,
-        needsReview: !!meta.needsReview,
-        gankAudience: meta.platforms?.gank && ['public', 'members', 'ppv'].includes(meta.platforms.gank.visibility) ? { visibility: meta.platforms.gank.visibility, tiers: Array.isArray(meta.platforms.gank.tiers) ? meta.platforms.gank.tiers : [], price: typeof meta.platforms.gank.price === 'number' ? meta.platforms.gank.price : null } : null,
-        differs: Array.isArray(meta.platforms?.gank?.differs) ? meta.platforms.gank.differs.filter((text: unknown) => typeof text === 'string') : [],
-        removed: typeof meta.removedFromYapp === 'string' ? meta.removedFromYapp : null,
-        sales: typeof meta.sales === 'number' ? meta.sales : null,
-        revenue: typeof meta.revenue === 'number' ? meta.revenue : null
-      });
-    } catch {
-      // an unreadable meta.json is skipped rather than breaking the list
-    }
+    let mtime: number;
+    try { mtime = fs.statSync(metaFile).mtimeMs; } catch { continue; } // no meta.json
+    const known = parsed.get(metaFile);
+    const hit = known?.mtime === mtime ? known : { mtime, item: itemFrom(entry.name, metaFile) };
+    next.set(metaFile, hit);
+    if (hit.item === 'legacy') legacy++; else if (hit.item) items.push(hit.item);
   }
+  parsed = next; // folders that are gone drop out
   items.sort((a, b) => b.createdAt.localeCompare(a.createdAt));
   return { items, legacy };
 }

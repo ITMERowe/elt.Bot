@@ -1,10 +1,12 @@
 import * as fs from 'fs';
+import { writeFileAtomic } from './atomic';
 import * as path from 'path';
 import * as readline from 'readline/promises';
 import { readPackage, describeAudience, DOCS_PPV_MINIMUM, PostPackage } from './outbox';
 import { readPublished } from './queue';
 import { hasYappSession, publishToYapp } from './publishers/yapp';
 import { gankPlanFor, gankReady, publishToGank } from './publishers/gank';
+import { patreonCannotPost, patreonReady, publishToPatreon } from './publishers/patreon';
 
 // npm run post -- Outbox/my-post [--to=yapp] [--live] [--force]
 // Without --live nothing is posted: it only shows what would go where.
@@ -14,7 +16,7 @@ const MIN_SCHEDULE_LEAD_MS = 5 * 60_000; // a slot that is about to pass can exp
 
 interface Platform {
   ready: () => string | null; // null when ready, otherwise what is missing
-  publish: (pkg: PostPackage) => Promise<void>;
+  publish: (pkg: PostPackage) => Promise<string | void>; // the platform's own id for the new post, when it gives one
 }
 
 const platforms: Record<string, Platform> = {
@@ -22,10 +24,10 @@ const platforms: Record<string, Platform> = {
     ready: () => (hasYappSession() ? null : 'no session, put the exported file at data/sessions/yapp.json'),
     publish: publishToYapp
   },
-  ganknow: { ready: gankReady, publish: publishToGank }
+  ganknow: { ready: gankReady, publish: publishToGank },
+  // Patreon's own API cannot post, so this uses the signed-in site session (text posts only for now, see publishers/patreonPlan.ts)
+  patreon: { ready: patreonReady, publish: pkg => publishToPatreon(pkg) }
 };
-// Patreon has no API for creating posts, so it has no publisher yet.
-const NOT_BUILT = ['patreon'];
 
 async function main(): Promise<void> {
   const args = process.argv.slice(2);
@@ -50,14 +52,13 @@ async function main(): Promise<void> {
 
   const queue: string[] = [];
   for (const target of targets) {
-    if (NOT_BUILT.includes(target)) console.log(`  ${target}: not built yet`);
-    else if (!platforms[target]) console.log(`  ${target}: unknown platform`);
-    else if (published[pkg.name]?.[target] && !force) console.log(`  ${target}: already posted at ${published[pkg.name][target].at}, use --force to post again`);
+    if (!platforms[target]) console.log(`  ${target}: unknown platform`);
+    else if (published[pkg.name]?.[target] && !force) console.log(`  ${target}: ${published[pkg.name][target].pending ? 'a send started' : 'already posted'} at ${published[pkg.name][target].at}${published[pkg.name][target].pending ? ' and never finished: check the platform, then use --force' : ', use --force to post again'}`);
     else if (platforms[target].ready()) console.log(`  ${target}: not ready, ${platforms[target].ready()}`);
     else {
-      let why = '';
-      if (target === 'ganknow') { try { gankPlanFor(pkg); } catch (error) { console.log(`  ganknow: cannot post this as it is, ${(error as Error).message}`); continue; } why = ' (Gank posting is not connected yet, so a live run stops before sending)'; }
-      console.log(`  ${target}: ${live ? (pkg.publishAt ? 'will schedule' : 'will post') : 'ready'}${why}`);
+      if (target === 'patreon') { const blocked = patreonCannotPost(pkg); if (blocked) { console.log(`  patreon: cannot post this as it is, ${blocked}`); continue; } }
+      if (target === 'ganknow') { try { gankPlanFor(pkg); } catch (error) { console.log(`  ganknow: cannot post this as it is, ${(error as Error).message}`); continue; } }
+      console.log(`  ${target}: ${live ? (pkg.publishAt ? 'will schedule' : 'will post') : 'ready'}`);
       queue.push(target);
     }
   }
@@ -71,13 +72,25 @@ async function main(): Promise<void> {
     if (answer.trim().toLowerCase() !== 'yes') return console.log('Cancelled, nothing posted.');
   }
 
+  // One platform failing must not stop the others, and a rerun skips what already went out (it is recorded per platform).
+  const failed: string[] = [];
   for (const target of queue) {
-    await platforms[target].publish(pkg);
-    published[pkg.name] = { ...published[pkg.name], [target]: { at: new Date().toISOString(), ...(pkg.publishAt ? { scheduledFor: pkg.publishAt } : {}) } };
-    fs.mkdirSync(path.dirname(PUBLISHED_FILE), { recursive: true });
-    fs.writeFileSync(PUBLISHED_FILE, JSON.stringify(published, null, 2));
+    let platformId: string | void;
+    // marked before sending: a run killed after the platform accepted the post but before the record below would otherwise let a rerun post twice
+    const before = published[pkg.name]?.[target]; // with --force this is an earlier real post: put it back if this send fails
+    published[pkg.name] = { ...published[pkg.name], [target]: { at: new Date().toISOString(), pending: true } };
+    writeFileAtomic(PUBLISHED_FILE, JSON.stringify(published, null, 2));
+    try { platformId = await platforms[target].publish(pkg); } catch (error) {
+      const { [target]: _pending, ...rest } = published[pkg.name]; // a clean failure posted nothing: free it for a retry
+      if (before) published[pkg.name] = { ...rest, [target]: before }; else if (Object.keys(rest).length) published[pkg.name] = rest; else delete published[pkg.name];
+      writeFileAtomic(PUBLISHED_FILE, JSON.stringify(published, null, 2));
+      console.log(`  ${target}: FAILED, ${(error as Error).message}`); failed.push(target); continue;
+    }
+    published[pkg.name] = { ...published[pkg.name], [target]: { at: new Date().toISOString(), ...(platformId ? { id: platformId } : {}), ...(pkg.publishAt ? { scheduledFor: pkg.publishAt } : {}) } };
+    writeFileAtomic(PUBLISHED_FILE, JSON.stringify(published, null, 2)); // a job stopped mid-write must not leave a broken file that forgets what was posted
     console.log(`  ${target}: ${pkg.publishAt ? 'scheduled' : 'posted'}`);
   }
+  if (failed.length) throw new Error(`Not posted to: ${failed.join(', ')}. Fix the reason above and run it again; what already went out is skipped.`);
 }
 
 main().catch(error => {

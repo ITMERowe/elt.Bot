@@ -1,4 +1,5 @@
 import * as fs from 'fs';
+import { writeFileAtomic } from './atomic';
 import * as path from 'path';
 import { Browser, chromium } from 'playwright';
 import { GANK_SESSION_FILE, gankSessionFromStorage } from './gank';
@@ -44,8 +45,7 @@ async function run(): Promise<void> {
       const stored = await page.evaluate(() => [localStorage.getItem('auth._token.local'), localStorage.getItem('auth._token_expiration.local')]).catch(() => null);
       const session = stored && gankSessionFromStorage(stored[0], stored[1]);
       if (session) {
-        fs.mkdirSync(path.dirname(GANK_SESSION_FILE), { recursive: true });
-        fs.writeFileSync(GANK_SESSION_FILE, JSON.stringify({ ...session, savedAt: new Date().toISOString() }), 'utf8');
+        writeFileAtomic(GANK_SESSION_FILE, JSON.stringify({ ...session, savedAt: new Date().toISOString() }));
         break;
       }
       await page.waitForTimeout(1000);

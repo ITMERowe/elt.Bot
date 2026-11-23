@@ -1,6 +1,10 @@
+import * as crypto from 'crypto';
 import * as fs from 'fs';
+import { writeFileAtomic } from './atomic';
 import * as path from 'path';
 import type { Download } from './backup';
+import { limited } from './gank';
+import { takenNames, uniqueName } from './folderNames';
 import { ensurePlatforms, gankIdOf, gankRecord, GankPost, LocalPost, missingSizes, normalizeGankPost, planMatches } from './merge';
 
 // Saves the creator's Gank posts into Content/posts, merged with the Yapp posts already there (see merge.ts):
@@ -17,7 +21,7 @@ export interface GankBackupDeps {
   posts: () => Promise<any[]>;
   download: Download;
   sizeOf: (url: string) => Promise<number | undefined>;
-  folderName: (meta: any) => string; // <date>-<title>-<id8>
+  folderName: (meta: any) => string; // <date> <Title>
   extensionOf: (url: string) => string;
   now?: Date;
 }
@@ -25,10 +29,17 @@ export interface GankBackupDeps {
 const readJson = (file: string): any => { try { return JSON.parse(fs.readFileSync(file, 'utf8')); } catch { return null; } };
 const sizeOfFile = (file: string): number | undefined => { try { return fs.statSync(file).size; } catch { return undefined; } };
 
-async function mapLimit<T>(items: T[], limit: number, task: (item: T) => Promise<void>): Promise<void> {
-  let next = 0;
-  await Promise.all(Array.from({ length: Math.min(limit, items.length) }, async () => { while (next < items.length) await task(items[next++]); }));
+// The same picture saved twice is the same bytes. Sizes are compared first, so most files are never read.
+function sameBytes(file: string, others: string[]): boolean {
+  const size = sizeOfFile(file);
+  const candidates = size ? others.filter(other => other !== file && sizeOfFile(other) === size) : [];
+  if (!candidates.length) return false;
+  const hash = (name: string) => crypto.createHash('sha256').update(fs.readFileSync(name)).digest('hex');
+  const mine = hash(file);
+  return candidates.some(other => hash(other) === mine);
 }
+// "gank-media-3.jpg" is the third file of the Gank post, index 2 (NaN for any other name)
+const indexOfName = (name: string): number => Number(/^gank-media-(\d+)/.exec(name)?.[1]) - 1;
 
 export async function backupGank(postsDir: string, deps: GankBackupDeps, progress: GankBackupProgress, shouldStop: () => boolean): Promise<void> {
   const now = deps.now ?? new Date();
@@ -50,19 +61,37 @@ export async function backupGank(postsDir: string, deps: GankBackupDeps, progres
     const file = path.join(postsDir, dir, 'meta.json');
     const text = JSON.stringify(meta, null, 2);
     if (fs.existsSync(file) && fs.readFileSync(file, 'utf8') === text) return false;
-    fs.writeFileSync(file, text, 'utf8');
+    writeFileAtomic(file, text);
     return true;
   };
-  const fetchFiles = async (dir: string, post: GankPost, prefix: string, only?: number[]): Promise<string[]> => {
+  // the post's own saved pictures (not the Gank copies), to tell whether a Gank file is one the post already has
+  const savedMedia = (dir: string, meta: any): string[] => (Array.isArray(meta.files) ? meta.files as string[] : []).filter(name => !/^gank-media-/.test(name)).map(name => path.join(postsDir, dir, name));
+  const fetchFiles = async (dir: string, post: GankPost, prefix: string, only?: number[], sameAs: string[] = []): Promise<string[]> => {
     const names: string[] = [];
     for (const [i, media] of post.media.entries()) {
       if (only && !only.includes(i)) continue;
       const name = `${prefix}-${i + 1}${deps.extensionOf(media.url)}`;
       const dest = path.join(postsDir, dir, name);
       if (fs.existsSync(dest) && fs.statSync(dest).size > 0) { names.push(name); continue; } // already saved
-      try { await deps.download(media.url, dest); names.push(name); } catch { progress.failed++; } // retried next run
+      try {
+        await deps.download(media.url, dest);
+        // a file we just downloaded that is the same bytes as a picture the post already has is not kept (the sizes were unknown, so it looked new)
+        if (sameAs.length && sameBytes(dest, sameAs)) { fs.rmSync(dest, { force: true }); continue; }
+        names.push(name);
+      } catch { progress.failed++; } // retried next run
     }
     return names;
+  };
+  // Gank copies of pictures the post already has, saved by an earlier run, are moved aside to duplicates/<post>/, never deleted. The extra files the post record lists stay.
+  const tidyDuplicates = (dir: string, meta: any, keep: string[]): void => {
+    const saved = savedMedia(dir, meta);
+    for (const name of fs.readdirSync(path.join(postsDir, dir))) {
+      if (!/^gank-media-\d+/.test(name) || keep.includes(name) || !sameBytes(path.join(postsDir, dir, name), saved)) continue;
+      const aside = path.join(path.dirname(postsDir), 'duplicates', dir);
+      if (fs.existsSync(path.join(aside, name))) continue;
+      fs.mkdirSync(aside, { recursive: true });
+      fs.renameSync(path.join(postsDir, dir, name), path.join(aside, name));
+    }
   };
   const audience = (post: GankPost) => `published, ${post.audience}${post.tiers.length ? ` (${post.tiers.join(', ')})` : ''}${post.price ? `, $${post.price}` : ''}`;
 
@@ -70,7 +99,7 @@ export async function backupGank(postsDir: string, deps: GankBackupDeps, progres
   // posts not saved yet, and posts saved on their own (Gank only) that a Yapp post may have appeared for since
   const ownFolder = (id: string): boolean => { const dir = knownGank.get(id); return !!dir && !metas.get(dir)?.platforms?.yapp; };
   const fresh = posts.filter(post => !knownGank.has(post.id) || ownFolder(post.id));
-  await mapLimit(fresh, 6, async post => {
+  await limited(fresh, 6, async post => {
     const sizes = await Promise.all(post.media.map(media => deps.sizeOf(media.url)));
     post.sizes = sizes.every((size): size is number => size !== undefined) ? sizes : undefined;
   });
@@ -93,7 +122,8 @@ export async function backupGank(postsDir: string, deps: GankBackupDeps, progres
     const own = !meta.platforms.yapp; // a post that lives on Gank only keeps its own media-N files
     const extra = own ? null : (meta.platforms.gank.files as string[] | null);
     if (own) { const names = await fetchFiles(dir, post, 'media'); meta.files = names.length ? names : meta.files; }
-    else if (extra?.length) await fetchFiles(dir, post, 'gank-media');
+    else if (extra?.length) await fetchFiles(dir, post, 'gank-media', extra.map(indexOfName), savedMedia(dir, meta)); // only the extra files, not every file of the Gank post
+    if (!own) tidyDuplicates(dir, meta, extra ?? []);
     meta.platforms.gank = gankRecord(post, own ? null : extra, meta.platforms.gank.differs); // keeps what was noted as different; drops removedAt, the post is listed again
     progress[writeMeta(dir, meta) ? 'updated' : 'skipped']++;
     progress.done++;
@@ -105,7 +135,8 @@ export async function backupGank(postsDir: string, deps: GankBackupDeps, progres
     const post = byId.get(gank)!;
     const meta = ensurePlatforms(metas.get(local));
     const missing = missingSizes(post.media.length, locals.find(item => item.dir === local)?.sizes, post.sizes); // only files the saved post does not have
-    const extra = missing.length ? await fetchFiles(local, post, 'gank-media', missing) : null;
+    const fetched = missing.length ? await fetchFiles(local, post, 'gank-media', missing, savedMedia(local, meta)) : [];
+    const extra = fetched.length ? fetched : null;
     meta.platforms.gank = gankRecord(post, extra, differs);
     delete meta.needsReview;
     writeMeta(local, meta);
@@ -127,7 +158,7 @@ export async function backupGank(postsDir: string, deps: GankBackupDeps, progres
     const post = byId.get(id)!;
     const candidates = plan.ambiguous.find(item => item.gank === id)?.candidates;
     const title = post.title || post.content.split('\n')[0] || 'Untitled';
-    const dir = deps.folderName({ id: post.id, title, createdAt: post.createdAt });
+    const dir = uniqueName(deps.folderName({ id: post.id, title, createdAt: post.createdAt }), takenNames(postsDir)); // two posts with one title on one day get (2), (3)
     fs.mkdirSync(path.join(postsDir, dir), { recursive: true });
     const files = await fetchFiles(dir, post, 'media');
     const meta: any = { id: post.id, title, type: post.publishAt && new Date(post.publishAt) > now ? 'scheduled' : 'published', visibility: post.audience, tiers: post.tiers, price: post.price, currency: 'USD', createdAt: post.createdAt, scheduledAt: post.publishAt, pinned: post.pinned, sales: null, revenue: null, files, platforms: { gank: gankRecord(post, null) } };

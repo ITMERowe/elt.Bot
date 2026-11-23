@@ -51,7 +51,7 @@ Dashboard path: Feeds, Membership tab, Create Membership. (`features/membership`
 
 ## 5. Analytics
 - **Statistics** (one date filter, default last 30 days): profile and product views, wishlist adds, carts, buyer funnel, per-product table, a Best Time to Post heatmap (creator's local time) and link clicks. No export. (`creator/statistics`)
-- Per-post **Insights** in Feeds: views, interactions, revenue. (`features/feeds`)
+- Per-post **Insights** in Feeds (the post's Post options menu: Insights, Edit, Pin to top, Delete): total views split into Explore and Profile, interactions (likes, comments), revenue (sales, total). (`features/feeds`) The popup makes no call of its own: the post list `GET api.yapp.ink/api/v1/posts/my/posts` already carries `viewFromExplore`, `viewFromProfile`, `likeCount`, `commentCount`, `totalSales`, `totalRevenue` (checked 2026-11-23; the post tested had 0 views, so the numbers were not compared with the popup). No timestamps per view. A plain request from outside the signed-in browser gets 403.
 
 ## 6. Team and managers
 `creator/team-members`: invite people by email at Sidebar, Team Members.
@@ -87,6 +87,7 @@ These come from the signed-in dashboard, not the docs, and can change when Yapp 
 - **No confirm button:** picking a day applies it at once. The composer then shows "Posting on 2 Dec 2026, 6:45 AM" with a "Remove scheduled time" button, and the submit button changes from "Post" to "Schedule Post". The default time is 12:00 AM.
 - **Where it goes:** scheduled posts appear in the Scheduled tab, next to Published and Draft.
 - **Visibility:** Member Only opens a tier checklist (with a "Who can access" dropdown per ticked tier, default "Everyone active"); Pay Per View opens a price dialog (digits only, shown with thousands separators).
+- **Audience menu quirk (checked 2026-11-22):** after the tier dialog or the price dialog is confirmed, the audience menu stays open, and while it is open the composer's own buttons are hidden from the accessibility tree, so waiting for the "Member only" button times out. Pressing Escape closes the menu and keeps the composer (`closeAudienceMenu` in `publishers/yapp.ts`).
 - **Not checked:** the time zone Yapp applies (assumed the browser's), how a scheduled post is edited or cancelled, and what happens if the slot passes while Yapp is busy.
 
 ## 12. The dashboard's own data (seen while signed in, 2026-11-21)

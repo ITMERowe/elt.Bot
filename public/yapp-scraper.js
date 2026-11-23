@@ -25,7 +25,14 @@
     sales: post.totalSales ?? 0,
     revenue: post.totalRevenue ?? 0
   });
-  const folderName = meta => `${String(meta.createdAt).slice(0, 10)}-${slugify(meta.title)}-${String(meta.id).slice(0, 8)}`;
+  // a readable folder name, "<date> <Title>" (the same rule as src/hub/folderNames.ts; shortcut: two posts with one title on one day share a folder here, the app's own backup adds (2))
+  const humanTitle = text => {
+    let t = String(text || '').replace(/[\p{Extended_Pictographic}\p{Emoji_Presentation}\p{Regional_Indicator}️‍⃣]/gu, ' ').replace(/[<>:"/\\|?*\u0000-\u001f]/g, ' ').replace(/\s+/g, ' ').trim();
+    if (t.length > 60) { t = t.slice(0, 60); const cut = t.lastIndexOf(' '); if (cut > 30) t = t.slice(0, cut); }
+    t = t.trim().replace(/[. ]+$/, '');
+    return t ? t.charAt(0).toUpperCase() + t.slice(1) : 'Untitled';
+  };
+  const folderName = meta => `${String(meta.createdAt).slice(0, 10)} ${humanTitle(meta.title)}`;
   const extensionOf = url => (new URL(url).pathname.match(/\.\w+$/) || ['.bin'])[0];
   // meta:end
 

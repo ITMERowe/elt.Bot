@@ -27,7 +27,7 @@ assert.deepStrictEqual(meta.tiers, ['Hot & Sticky', 'Karamelt Overflow']);
 assert.strictEqual(meta.price, null); // a price only counts for pay per view
 assert.strictEqual(meta.pinned, true);
 assert.strictEqual(meta.sales, 3);
-assert.strictEqual(folderName(meta), '2026-11-17-nice-hot-shower-more-ab12cd34');
+assert.strictEqual(folderName(meta), '2026-11-17 Nice hot shower & more'); // readable: date and title, the id is in meta.json
 
 const ppv = postMeta({ uuid: 'ffff0000-1', content: 'Paid', visibility: 'pay_per_view', price: 75000, tierMemberships: [], createdAt: '2026-11-10T01:00:00Z', scheduledAt: '2026-12-02T06:45:00Z' }, 'scheduled');
 assert.strictEqual(ppv.visibility, 'ppv');

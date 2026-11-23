@@ -1,5 +1,5 @@
 import * as assert from 'assert';
-import { daysFromEarnings, gankSessionFromStorage, fillMonth, matrixFrom, revenueFromBreakdown, supportersFrom, tierFromSetting } from './gank';
+import { categoriesFrom, addPurchases, addSales, daysFromEarnings, linksFrom, mergeProducts, productsFrom, gankSessionFromStorage, membersOf, fillMonth, matrixFrom, revenueFromBreakdown, supportersFrom, tierFromSetting } from './gank';
 
 // Shaped like Gank's own dashboard calls for this account (all time: memberships 4,915 USD and so on, trimmed).
 const revenue = revenueFromBreakdown({
@@ -52,5 +52,102 @@ assert.deepStrictEqual(gankSessionFromStorage(jwt, '1800000000000'), { token: jw
 assert.deepStrictEqual(gankSessionFromStorage(`Bearer ${jwt}`, null), { token: `Bearer ${jwt}`, expiresAt: null });
 assert.strictEqual(gankSessionFromStorage(null, null), null); // not signed in yet
 assert.strictEqual(gankSessionFromStorage('not a token', '1'), null);
+
+// members per tier from purchases: only paid membership purchases count, a renewal moves the end date, buyers are not kept as ids
+const buy = (buyer: string, tier: string, end: string, extra: object = {}) => ({ payment_status: 'SUCCEED', usecase: 'USER_MEMBERSHIP_ONETIME', usecase_data: { data: { subscriber_user_id: buyer, membership_title: tier, end_time: end } }, ...extra });
+const now = new Date('2026-11-21T12:00:00Z');
+const book = addPurchases({}, [
+  buy('buyer-a', 'Hot', '2026-12-01T00:00:00Z'),
+  buy('buyer-a', 'Hot', '2026-10-01T00:00:00Z'), // an older purchase by the same buyer does not pull the end date back
+  buy('buyer-b', ' Hot ', '2026-11-01T00:00:00Z'), // ended; the title is trimmed
+  buy('buyer-c', 'Hot', '2026-12-05T00:00:00Z', { usecase: 'USER_TIER_ONETIME' }),
+  buy('buyer-d', 'Hot', '2027-01-01T00:00:00Z', { payment_status: 'FAILED' }), // never paid
+  buy('buyer-e', 'Hot', '2027-01-01T00:00:00Z', { usecase: 'PAY_PER_VIEW' }), // not a membership
+  buy('buyer-f', 'Sweet', '2026-12-01T00:00:00Z'),
+  { payment_status: 'SUCCEED', usecase: 'USER_MEMBERSHIP_ONETIME', usecase_data: { data: { subscriber_user_id: 'buyer-g', membership_title: 'Hot', end_time: 'not a date' } } },
+  { payment_status: 'SUCCEED', usecase: 'USER_MEMBERSHIP_RECURRING' }, // no data at all
+  null
+]);
+assert.deepStrictEqual(membersOf(book, 'Hot', now), { active: 2, all: 4 }); // a and c active, b ended, g has no usable end date so is a member but never active; d (failed) and e (not a membership) do not count
+assert.deepStrictEqual(membersOf(book, 'Sweet', now), { active: 1, all: 1 });
+assert.deepStrictEqual(membersOf(book, 'Missing', now), { active: 0, all: 0 });
+assert.ok(!JSON.stringify(book).includes('buyer-'), 'buyer ids are hashed');
+
+// digital products from purchases: paid dollar sales only, counted once however often a page is read, the latest sale sets name and price
+const sale = (id: string, product: string, title: string, price: number, at: string, extra: object = {}) => ({ human_id: id, payment_status: 'SUCCEED', usecase: 'DIGITAL_GOODS', currency: 'USD', price, created_at: at, usecase_data: { data: { catalog_id: product, catalog_title: title } }, ...extra });
+const goodsRows = [
+  sale('p1', 'bunny', ' Bunny ', 21, '2025-05-17T00:00:00Z'),
+  sale('p2', 'bunny', 'Bunny (renamed)', 15.75, '2026-09-15T00:00:00Z'),
+  sale('p3', 'bunny', 'Bunny', 45, '2026-01-01T00:00:00Z'),
+  sale('p4', 'free', 'Free gift', 0, '2025-01-01T00:00:00Z'),
+  sale('p5', 'free', 'Free gift', 0, '2025-01-02T00:00:00Z'),
+  sale('p6', 'bunny', 'Bunny', 99, '2026-10-01T00:00:00Z', { payment_status: 'FAILED' }), // never paid
+  sale('p7', 'bunny', 'Bunny', 99, '2026-10-01T00:00:00Z', { usecase: 'PAY_PER_VIEW' }), // not a product
+  sale('p8', 'bunny', 'Bunny', 99, '2026-10-01T00:00:00Z', { currency: 'IDR' }), // not dollars
+  { human_id: 'p9', payment_status: 'SUCCEED', usecase: 'DIGITAL_GOODS', currency: 'USD' }, // no product at all
+  null
+];
+const salesBook = addSales({}, goodsRows);
+addSales(salesBook, goodsRows); // reading the same page again changes nothing
+assert.strictEqual(Object.keys(salesBook).length, 5);
+const products = productsFrom(salesBook);
+assert.deepStrictEqual(products.map(product => product.id), ['bunny', 'free']); // newest sale first
+assert.deepStrictEqual(products[0], { id: 'bunny', title: 'Bunny (renamed)', sales: 3, revenue: 81.75, price: 15.75, firstSaleAt: '2025-05-17T00:00:00Z', lastSaleAt: '2026-09-15T00:00:00Z' }); // 21 + 15.75 + 45, the latest sale's name and price
+assert.deepStrictEqual([products[1].sales, products[1].revenue, products[1].price], [2, 0, 0]);
+assert.ok(!JSON.stringify(salesBook).includes('buyer'), 'no buyer is kept');
+assert.deepStrictEqual(productsFrom({}), []);
+
+// the product list: Gank's listings (digital products only) joined with their sales, plus sold products that are no longer listed
+const listing = (id: string, name: string, extra: object = {}) => ({ id, name, slug: `slug-${id}`, catalog: 'product', isActive: true, isDisabled: false, createdAt: '2026-01-06T11:00:00Z', servicePrices: [{ rate_usd: 21, value: 1, hour: 1 }], media: [{ isPrimary: true, thumbUrl: `https://img.example/${id}.jpg` }], ...extra });
+const listed = mergeProducts([
+  listing('bunny', ' Bunny ', { createdAt: '2025-05-01T00:00:00Z' }),
+  listing('unsold', 'Never sold', { createdAt: '2026-09-28T00:00:00Z', servicePrices: [{ rate_usd: 10, value: 3, hour: 3 }, { rate_usd: 12, value: 1, hour: 1 }] }),
+  listing('commission', 'Custom requests', { catalog: 'service' }), // a commission, not a digital product
+  listing('off', 'Switched off', { isActive: false, createdAt: '2026-02-01T00:00:00Z', media: [{ isPrimary: false, thumbUrl: 'http://img.example/not-https.jpg' }, { isPrimary: true, thumbUrl: 'http://img.example/also-not.jpg' }] }),
+  listing('disabled', 'Disabled', { isDisabled: true, createdAt: '2026-03-01T00:00:00Z', media: [] }),
+  listing('nopic', 'No picture', { createdAt: '2026-04-01T00:00:00Z', servicePrices: [], media: [{ isPrimary: false, thumbUrl: 'https://img.example/second.jpg' }, { isPrimary: false }] }),
+  { name: 'no id', catalog: 'product' },
+  null
+], [
+  { id: 'bunny', title: 'Bunny (old name)', sales: 3, revenue: 81.75, price: 15.75, firstSaleAt: '2025-05-17T00:00:00Z', lastSaleAt: '2026-09-15T00:00:00Z' },
+  { id: 'removed', title: 'Removed product', sales: 1, revenue: 7, price: 7, firstSaleAt: '2026-08-03T00:00:00Z', lastSaleAt: '2026-08-03T00:00:00Z' }
+]);
+assert.deepStrictEqual(listed.map(product => product.id), ['unsold', 'removed', 'nopic', 'disabled', 'off', 'bunny']); // newest first: a product that was removed is placed by its first sale
+const byId = (id: string) => listed.find(product => product.id === id)!;
+assert.deepStrictEqual([byId('bunny').title, byId('bunny').price, byId('bunny').sales, byId('bunny').revenue, byId('bunny').lastSaleAt, byId('bunny').listed], ['Bunny', 21, 3, 81.75, '2026-09-15T00:00:00Z', true]); // the listing's name and price, the purchases' sales
+assert.deepStrictEqual([byId('unsold').sales, byId('unsold').revenue, byId('unsold').price, byId('unsold').lastSaleAt], [0, 0, 12, '']); // the price for one is the main price, not the bundle
+assert.deepStrictEqual([byId('off').active, byId('disabled').active, byId('bunny').active], [false, false, true]);
+assert.strictEqual(byId('bunny').thumbUrl, 'https://img.example/bunny.jpg');
+assert.strictEqual(byId('off').thumbUrl, ''); // only https pictures are used
+assert.strictEqual(byId('nopic').thumbUrl, 'https://img.example/second.jpg'); // no primary: the first picture
+assert.strictEqual(byId('nopic').price, 0);
+assert.deepStrictEqual([byId('removed').listed, byId('removed').active, byId('removed').slug, byId('removed').sales], [false, false, '', 1]);
+assert.ok(!listed.some(product => product.id === 'commission'));
+// what the edit screen adds: the description, tags and the link buyers get
+const detailed = mergeProducts(
+  [listing('bunny', 'Bunny', { description: '  After the delay its finally here  ', updatedAt: '2026-08-03T16:23:24Z', tags: [{ name: ' 🌶️🌶️🌶️ ' }, { name: '' }, {}] })],
+  [],
+  new Map([['bunny', [{ label: 'Bunny pack', url: 'https://drive.google.com/drive/folders/abc' }]]])
+)[0];
+assert.strictEqual(detailed.description, 'After the delay its finally here');
+assert.deepStrictEqual(detailed.tags, ['🌶️🌶️🌶️']); // trimmed, empty names dropped
+assert.strictEqual(detailed.updatedAt, '2026-08-03T16:23:24Z');
+assert.deepStrictEqual(detailed.links, [{ label: 'Bunny pack', url: 'https://drive.google.com/drive/folders/abc' }]);
+assert.deepStrictEqual(listed.find(product => product.id === 'unsold')!.links, []); // no links known for it
+assert.deepStrictEqual(listed.find(product => product.id === 'removed')!.links, []);
+assert.deepStrictEqual(linksFrom([
+  { name: ' Pack ', url: 'https://drive.google.com/x', isActive: true },
+  { name: 'Switched off', url: 'https://drive.google.com/y', isActive: false },
+  { name: 'Not a web address', url: 'file:///C:/secret' },
+  { name: 'No address' },
+  null
+]), [{ label: 'Pack', url: 'https://drive.google.com/x' }]);
+assert.deepStrictEqual(linksFrom(undefined as any), []);
+assert.deepStrictEqual(mergeProducts([], []), []);
+assert.deepStrictEqual(mergeProducts([], [{ id: 'x', title: 'Only sold', sales: 1, revenue: 5, price: 5, firstSaleAt: '2026-01-01T00:00:00Z', lastSaleAt: '2026-01-01T00:00:00Z' }]).map(product => product.listed), [false]); // the listings could not be read
+
+// Gank's post categories ("tags" with source POST): a deleted one is dropped, the count is the number of posts
+assert.deepStrictEqual(categoriesFrom({ data: [{ id: 'a', name: 'Feet', count: 28, deleted_at: null }, { id: 'b', name: 'Old', count: 3, deleted_at: '2026-01-01T00:00:00Z' }, { id: 'c', name: 'PPV' }] }), [{ id: 'a', name: 'Feet', posts: 28 }, { id: 'c', name: 'PPV', posts: 0 }]);
+assert.deepStrictEqual(categoriesFrom(undefined), []);
 
 console.log('gank tests passed');

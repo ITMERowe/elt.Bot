@@ -1,5 +1,6 @@
 import { chromium, Page, Locator } from 'playwright';
 import * as fs from 'fs';
+import { writeFileAtomic } from '../atomic';
 import * as path from 'path';
 import { PostPackage } from '../outbox';
 import { describeSlot } from './yappSchedule';
@@ -75,11 +76,19 @@ export async function fetchYappTiers(): Promise<string[]> {
     const active = (body.data?.data ?? []).filter((tier: { isActive?: boolean }) => tier.isActive !== false);
     const details: TierDetail[] = active.map(tierDetail).filter((tier: TierDetail) => tier.name);
     const tiers = details.map(tier => tier.name);
-    fs.mkdirSync(path.dirname(TIERS_FILE), { recursive: true });
-    fs.writeFileSync(TIERS_FILE, JSON.stringify({ fetchedAt: new Date().toISOString(), tiers, details }, null, 2));
+    writeFileAtomic(TIERS_FILE, JSON.stringify({ fetchedAt: new Date().toISOString(), tiers, details }, null, 2));
     return tiers;
   } finally {
     await browser.close();
+  }
+}
+
+// After a tier or price dialog is confirmed, Yapp leaves the audience menu open (checked 2026-11-22), and while it is open the composer's own
+// buttons cannot be read. Escape closes the menu and keeps the composer.
+async function closeAudienceMenu(page: Page): Promise<void> {
+  if (await page.getByRole('menu').isVisible().catch(() => false)) {
+    await page.keyboard.press('Escape');
+    await page.getByRole('menu').waitFor({ state: 'hidden', timeout: 5_000 }).catch(() => undefined);
   }
 }
 
@@ -107,6 +116,7 @@ async function chooseVisibility(page: Page, composer: Locator, pkg: PostPackage)
     if (ticked !== wanted.length) throw new Error(`Could not find every tier on Yapp: ${pkg.tiers.join(', ')}`);
     await tierDialog.getByRole('button', { name: 'Confirm', exact: true }).click();
     await tierDialog.waitFor({ state: 'hidden', timeout: 10_000 });
+    await closeAudienceMenu(page);
     // The composer button reads "Member only" once tiers are set.
     await composer.getByRole('button', { name: 'Member only', exact: true }).waitFor({ timeout: 10_000 });
     return;
@@ -121,6 +131,7 @@ async function chooseVisibility(page: Page, composer: Locator, pkg: PostPackage)
     throw new Error(`Yapp would not accept the price Rp${pkg.price}. It may be below your account's minimum (Yapp's docs list Rp20,000).`);
   }
   await priceDialog.waitFor({ state: 'hidden', timeout: 10_000 });
+  await closeAudienceMenu(page);
   // The composer button reads "Exclusive Rp<price>" (thousands separators vary, so compare digits).
   const label = await composer.getByRole('button', { name: /Exclusive/ }).innerText({ timeout: 10_000 });
   if (label.replace(/\D/g, '') !== String(pkg.price)) throw new Error(`Yapp shows "${label.replace(/\s+/g, ' ')}", expected Rp${pkg.price}`);
@@ -175,7 +186,7 @@ export async function publishToYapp(pkg: PostPackage): Promise<void> {
 
     await page.getByText('Post something here...').first().click();
     const composer = page.getByRole('dialog').filter({ hasText: 'Create Post' });
-    await composer.getByPlaceholder('Post something here...').fill(pkg.caption);
+    await composer.getByPlaceholder('Post something here...').fill(pkg.yappCaption ?? pkg.caption);
     if (pkg.media.length) await composer.locator('input[type=file]').setInputFiles(pkg.media);
 
     // Throws before posting if the visibility, tiers or price did not take effect.

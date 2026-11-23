@@ -27,7 +27,7 @@
   --pink-ink: #ffffff;
   --pink-text: #b8238c;
   --pink-soft: #ea47b617;
-  --good: #008f0e;
+  --good: #00700b; /* 5.6:1 on its own tint, so the Connected chips and the backup line read in light mode */
   --good-soft: #008f0e14;
   --warn: var(--amber-text);
   --warn-soft: var(--amber-soft);
@@ -230,11 +230,11 @@ a {
   padding: 12px 8px 0;
   border-top: 1px solid var(--line);
 }
-.side-foot .status-line {
-  flex: 1;
+.side-brand .status-line {
+  margin-left: auto;
 }
-/* Wide sidebar: status on the first row, the two buttons together on the second, never one button alone. */
-@media (min-width: 1101px) {
+/* Footer shown as a row (wide sidebar and drawer): status on the first row, the two buttons together on the second, never one button alone. */
+@media (min-width: 1101px), (max-width: 899px), (max-height: 539px) {
   .side-foot::after {
     content: "";
     order: 1;
@@ -329,15 +329,7 @@ a {
   font-size: 14px;
   font-weight: 600;
 }
-.panel-body {
-  display: flex;
-  flex-direction: column;
-  gap: 12px;
-  padding: 16px;
-}
-.panel-body p {
-  margin: 0;
-}
+
 .panel-foot {
   display: flex;
   align-items: center;
@@ -482,7 +474,8 @@ a {
 }
 .link-button {
   flex: none;
-  padding: 0;
+  padding: 4px 6px; /* a 24px-tall target (WCAG 2.5.8); the negative margin keeps the text where it was */
+  margin: -4px -6px;
   border: 0;
   background: none;
   color: var(--accent-text);
@@ -579,25 +572,44 @@ button.chip {
 }
 .kpis {
   display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
+  grid-template-columns: repeat(12, minmax(0, 1fr));
   gap: 12px;
 }
 .kpi {
   display: flex;
   flex-direction: column;
-  gap: 2px;
+  grid-column: span 4;
+  gap: 4px;
   min-width: 0;
-  padding: 12px 16px;
+  padding: 16px 20px;
   border: 1px solid var(--line);
   border-radius: 12px;
   background: var(--surface);
 }
-.kpi:nth-child(1),
-.kpi:nth-child(5) {
-  grid-column: span 2;
+/* Revenue leads the first row (a wider card, a bigger figure); Memberships, which lists the most platforms, gets more room than Pay per view. The second row is three equal cards. */
+.kpi.lead {
+  grid-column: span 5;
 }
-.kpi:nth-child(1) .kpi-value {
+.kpi:nth-child(2) {
+  grid-column: span 4;
+}
+.kpi:nth-child(3) {
+  grid-column: span 3;
+}
+.kpi.lead .kpi-value {
   font-size: 28px;
+}
+/* Below about 1280px the cards would cut their figures, so the row goes back to three equal cards */
+@media (max-width: 1279px) {
+  .kpi,
+  .kpi.lead,
+  .kpi:nth-child(2),
+  .kpi:nth-child(3) {
+    grid-column: span 4;
+  }
+  .kpi.lead .kpi-value {
+    font-size: 20px;
+  }
 }
 .kpi-label {
   color: var(--muted);
@@ -696,13 +708,11 @@ button.chip {
 .seg-solo { --seg: var(--accent); }
 /* Gank's sources: deeper shades of Yapp's hues */
 .seg-gank-membership { --seg: #5f8f12; }
+.seg-patreon-membership { --seg: #ff7a59; } /* Patreon's coral: its only source is memberships */
 .seg-gank-products { --seg: #2748b8; }
 .seg-gank-ppv { --seg: #0e8fa6; }
 .seg-gank-tips { --seg: #a21c7a; }
 .seg-gank-other { --seg: #b5651d; }
-.tier-platform {
-  align-self: flex-start;
-}
 
 /* Platform pills in the page header: each one shows or hides that platform's data; both on shows them together */
 .platform-switch {
@@ -742,6 +752,10 @@ button.chip {
 .platform-switch button[aria-pressed="true"]::before {
   border-color: transparent;
   background: currentColor;
+}
+.platform-switch.composer-pills {
+  flex-wrap: wrap;
+  margin: 8px 0 0;
 }
 .platform-switch button.unavailable {
   border-style: dashed;
@@ -810,11 +824,7 @@ button.chip {
   font-size: 12px;
   font-weight: 600;
 }
-.tip-sub {
-  padding: 0 0 3px 16px;
-  color: var(--muted);
-  font-size: 12px;
-}
+
 .tip-total {
   margin-top: 4px;
   padding-top: 4px;
@@ -835,7 +845,6 @@ button.chip {
   background: var(--pink);
   opacity: 1;
 }
-.bar-value,
 .bar-label {
   overflow: hidden;
   color: var(--muted);
@@ -907,24 +916,25 @@ button.chip {
   border: 1px dashed var(--line-strong);
   color: var(--muted);
 }
-.legend-on {
-  margin-left: auto;
+/* the badges inside a row's small print sit in line with the note, a size down */
+.copy small .where {
+  display: inline-flex;
+  gap: 4px;
+  margin-right: 4px;
+  vertical-align: middle;
+}
+.copy small .plat {
+  width: 18px;
+  height: 18px;
+  font-size: 11px;
 }
 .thumb {
-  position: relative;
   flex: none;
   width: 44px;
   height: 44px;
-  overflow: hidden;
-  border-radius: 8px;
-  background: var(--surface-2);
 }
 .thumb img,
 .thumb video {
-  display: block;
-  width: 100%;
-  height: 100%;
-  object-fit: cover;
   pointer-events: none;
 }
 /* a video is marked with a play button in the middle, so a frame that has not loaded still looks like a video */
@@ -944,10 +954,11 @@ button.chip {
   position: absolute;
   top: 50%;
   left: 50%;
+  width: 8px;
+  height: 10px;
   margin: -5px 0 0 -3px;
-  border-left: 8px solid #fff;
-  border-top: 5px solid transparent;
-  border-bottom: 5px solid transparent;
+  background: #fff;
+  clip-path: polygon(0 0, 100% 50%, 0 100%); /* the play triangle */
 }
 .thumb.is-video video {
   position: relative;
@@ -989,11 +1000,7 @@ button.chip {
   width: auto;
   min-width: 0;
 }
-.chip.ghost {
-  border: 1px dashed var(--line);
-  background: transparent;
-  color: var(--muted);
-}
+
 .table-head.wide,
 .row.cols-4 {
   grid-template-columns: minmax(0, 1fr) 92px 48px 104px;
@@ -1024,10 +1031,18 @@ button.chip {
   display: flex;
   align-items: center;
   gap: 12px;
-  min-height: 48px;
-  padding: 4px 16px;
+  min-height: 56px;
+  padding: 7px 16px;
   border-bottom: 1px solid var(--line);
   transition: background 0.15s;
+}
+/* a full page of rows shares the leftover height, so a list reaches the bottom of its panel (see fitRows) */
+.rows.stretch {
+  display: flex;
+  flex-direction: column;
+}
+.rows.stretch > .row {
+  flex: 1 1 auto;
 }
 .rows .row:hover {
   background: var(--surface-2);
@@ -1050,7 +1065,7 @@ button.chip {
 .row .copy {
   flex-direction: column;
   align-items: stretch;
-  gap: 0;
+  gap: 6px; /* between the title and the line of pills under it */
 }
 .cell-post .copy {
   flex: 1;
@@ -1063,12 +1078,14 @@ button.chip {
   white-space: nowrap;
 }
 .row b {
-  font-size: 13px;
+  font-size: 15px;
   font-weight: 600;
 }
 .row b.mid,
 .row .mid {
   display: flex;
+  align-items: center;
+  min-height: 24px;
   min-width: 0;
   overflow: hidden;
   white-space: pre;
@@ -1125,14 +1142,7 @@ button.chip {
 }
 
 /* Posts toolbar */
-.toolbar {
-  display: flex;
-  align-items: center;
-  flex-wrap: wrap;
-  gap: 8px 12px;
-  padding: 8px 16px;
-  border-bottom: 1px solid var(--line);
-}
+
 .search {
   flex: 1;
   min-width: 140px;
@@ -1188,6 +1198,7 @@ button.chip {
 }
 .side-filters .filter {
   display: flex;
+  align-items: center;
   justify-content: space-between;
   min-height: 32px;
   padding: 4px 12px;
@@ -1225,6 +1236,7 @@ button.chip {
   text-align: center;
 }
 .cal-day {
+  position: relative;
   display: flex;
   flex-direction: column;
   align-items: center;
@@ -1255,9 +1267,10 @@ button.chip {
   color: var(--accent-ink);
 }
 .cal-marks {
+  position: absolute; /* out of the flow so the date number stays centered */
+  bottom: 6px;
   display: flex;
   gap: 3px;
-  min-height: 5px;
 }
 .cal-marks i {
   width: 5px;
@@ -1271,14 +1284,33 @@ button.chip {
 
 /* Members */
 .tier-cards {
-  display: grid;
+  display: flex;
   flex: 1;
-  grid-template-columns: repeat(auto-fill, minmax(260px, 1fr));
-  gap: 12px;
-  align-content: start;
+  flex-direction: column;
+  gap: 24px;
   min-height: 0;
   padding: 16px;
-  overflow: hidden;
+  overflow-y: auto;
+}
+.tier-group-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 12px;
+}
+.tier-group-head h3 {
+  margin: 0;
+  font-size: 15px;
+  font-weight: 600;
+}
+.tier-updated {
+  margin-left: auto;
+}
+.tier-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(260px, 1fr));
+  gap: 12px;
 }
 .tier-card {
   display: flex;
@@ -1290,7 +1322,7 @@ button.chip {
   border-radius: 12px;
   background: var(--surface);
 }
-.tier-card h3 {
+.tier-card h4 {
   margin: 0;
   overflow: hidden;
   font-size: 15px;
@@ -1318,37 +1350,24 @@ button.chip {
   color: var(--muted);
   font-size: 12px;
 }
-.tier-prices {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 4px;
-}
 
 /* Settings */
 .settings {
   display: flex;
   flex-direction: column;
   gap: 20px;
-  align-content: start;
   overflow-y: auto;
   padding-right: 2px;
 }
 .set-group {
   display: grid;
-  grid-template-columns: 220px minmax(0, 1fr);
-  gap: 24px;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 12px;
 }
 .set-intro h2 {
   margin: 0 0 4px;
   font-size: 15px;
   font-weight: 600;
-}
-.set-intro p {
-  max-width: 28ch;
-  margin: 0;
-  color: var(--muted);
-  font-size: 13px;
-  line-height: 1.5;
 }
 .set-list {
   min-width: 0;
@@ -1369,6 +1388,7 @@ button.chip {
 .set-mark {
   width: 36px;
   height: 36px;
+  padding: 0 4px;
   font-size: 14px;
 }
 .set-mark-icon {
@@ -1386,8 +1406,9 @@ button.chip {
 }
 .set-title {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
-  gap: 8px;
+  gap: 4px 8px;
 }
 .set-title h3 {
   margin: 0;
@@ -1443,12 +1464,12 @@ button.chip {
   color: var(--bad);
 }
 @media (max-width: 1100px) {
+  .kpi-value {
+    font-size: 20px;
+  }
   .set-group {
     grid-template-columns: minmax(0, 1fr);
     gap: 8px;
-  }
-  .set-intro p {
-    max-width: none;
   }
 }
 @media (max-width: 640px) {
@@ -1526,84 +1547,10 @@ input[type="number"] {
   font-size: 12px;
   font-weight: 500;
 }
-.label-row {
-  display: flex;
-  align-items: baseline;
-  justify-content: space-between;
-}
+
 .field {
   display: block;
   min-width: 0;
-}
-.segmented {
-  display: inline-flex;
-  gap: 2px;
-  padding: 2px;
-  border: 1px solid var(--line);
-  border-radius: 10px;
-  background: var(--surface-2);
-}
-.segmented label {
-  position: relative;
-}
-.segmented input {
-  position: absolute;
-  inset: 0;
-  margin: 0;
-  opacity: 0;
-  cursor: pointer;
-}
-.segmented span {
-  display: block;
-  padding: 4px 12px;
-  border-radius: 8px;
-  color: var(--muted);
-  font-weight: 500;
-  transition: background 0.15s, color 0.15s;
-}
-.segmented label:hover span {
-  color: var(--ink);
-}
-.segmented input:checked + span {
-  background: var(--accent);
-  color: var(--accent-ink);
-}
-.segmented input:focus-visible + span {
-  outline: 2px solid var(--accent);
-  outline-offset: 2px;
-}
-.chip-row {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 4px;
-}
-.chip-check {
-  position: relative;
-}
-.chip-check input {
-  position: absolute;
-  inset: 0;
-  margin: 0;
-  opacity: 0;
-  cursor: pointer;
-}
-.chip-check span {
-  display: block;
-  padding: 3px 8px;
-  border: 1px solid var(--line);
-  border-radius: 6px;
-  color: var(--muted);
-  font-size: 12px;
-  transition: background 0.15s, border-color 0.15s, color 0.15s;
-}
-.chip-check input:checked + span {
-  border-color: var(--accent);
-  background: var(--accent-soft);
-  color: var(--accent-text);
-}
-.chip-check input:focus-visible + span {
-  outline: 2px solid var(--accent);
-  outline-offset: 2px;
 }
 
 /* Composer dialog: native <dialog>, so focus is trapped, Esc closes and the page behind is inert. */
@@ -1620,28 +1567,168 @@ input[type="number"] {
 .dialog .panel-head {
   flex: none;
 }
-/* Post preview: audience, caption, then the media like Yapp's feed */
+/* Post preview: laid out like a post, not a form */
 .post-dialog {
-  width: min(640px, calc(100vw - 32px));
-  height: min(720px, calc(100dvh - 32px));
+  width: min(560px, calc(100vw - 32px));
   max-height: calc(100dvh - 32px);
 }
 .post-dialog[open] {
   display: flex;
   flex-direction: column;
 }
-.post-dialog .panel-head h2 {
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+.post-close {
+  position: absolute;
+  top: 12px;
+  right: 12px;
+  z-index: 2;
 }
-.post-body {
+.post-card {
   display: flex;
   flex-direction: column;
   gap: 12px;
   min-height: 0;
-  padding: 12px 16px 16px;
+  padding: 20px 20px 18px;
   overflow-y: auto;
+}
+.post-top {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding-right: 44px; /* room for the close button */
+}
+.post-avatar {
+  display: grid;
+  width: 40px;
+  height: 40px;
+  flex: none;
+  place-items: center;
+  overflow: hidden;
+  border-radius: 50%;
+  background: var(--accent-soft);
+  color: var(--accent-text);
+  font-weight: 700;
+}
+.post-avatar img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+.post-author {
+  display: flex;
+  min-width: 0;
+  flex: 1;
+  flex-direction: column;
+  line-height: 1.3;
+}
+.post-author b {
+  font-size: 15px;
+}
+.post-author:has(b:empty) b {
+  display: none;
+}
+.post-when {
+  color: var(--muted);
+  font-size: 13px;
+}
+.post-where {
+  display: flex;
+  flex: none;
+  gap: 4px;
+}
+.post-heading {
+  margin: 0;
+  font-size: 20px;
+  font-weight: 700;
+  line-height: 1.3;
+  text-wrap: balance;
+}
+.post-body {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  min-height: 0;
+}
+.post-caption {
+  margin: 0;
+  color: var(--ink);
+  font-size: 15px;
+  line-height: 1.55;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.post-caption.note {
+  color: var(--muted);
+}
+.post-gallery {
+  position: relative;
+  overflow: hidden;
+  border-radius: 12px;
+  background: var(--surface-2);
+}
+.post-strip {
+  display: flex;
+  overflow-x: auto;
+  scroll-snap-type: x mandatory;
+  scrollbar-width: none;
+}
+.post-strip::-webkit-scrollbar {
+  display: none;
+}
+.post-slide {
+  display: grid;
+  flex: 0 0 100%;
+  margin: 0;
+  place-items: center;
+  scroll-snap-align: center;
+}
+.post-slide img,
+.post-slide video {
+  display: block;
+  width: 100%;
+  max-height: min(62dvh, 560px);
+  object-fit: contain;
+}
+.gal-btn {
+  position: absolute;
+  top: 50%;
+  display: grid;
+  width: 36px;
+  height: 36px;
+  margin-top: -18px;
+  place-items: center;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: #000000a6;
+  color: #fff;
+  cursor: pointer;
+}
+.gal-btn:hover {
+  background: #000000d9;
+}
+.gal-btn.prev {
+  left: 10px;
+}
+.gal-btn.next {
+  right: 10px;
+}
+.gal-count {
+  position: absolute;
+  right: 10px;
+  bottom: 10px;
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: #000000a6;
+  color: #fff;
+  font-size: 12px;
+  font-weight: 600;
+}
+.post-foot {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding-top: 12px;
+  border-top: 1px solid var(--line);
 }
 .post-audience {
   display: flex;
@@ -1654,26 +1741,7 @@ input[type="number"] {
   gap: 4px 12px;
   margin: 0;
   color: var(--muted);
-  font-size: 12px;
-}
-.post-caption {
-  margin: 0;
-  white-space: pre-wrap;
-  overflow-wrap: anywhere;
-}
-.post-media {
-  display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
-  gap: 8px;
-}
-.post-media img,
-.post-media video {
-  display: block;
-  width: 100%;
-  max-height: 420px;
-  border-radius: 10px;
-  background: var(--surface-2);
-  object-fit: cover;
+  font-size: 13px;
 }
 .row[data-post-dir] {
   cursor: pointer;
@@ -1683,10 +1751,12 @@ input[type="number"] {
   outline-offset: -2px;
 }
 .composer-dialog {
-  width: min(1040px, calc(100vw - 32px));
-  height: min(660px, calc(100dvh - 32px));
-  max-height: calc(100dvh - 32px);
-  background: var(--surface-2);
+  /* a sheet from the right edge: always the full height, so the form never changes size as options open and close */
+  width: min(1240px, 100vw);
+  height: 100dvh;
+  max-height: 100dvh;
+  margin: 0 0 0 auto;
+  border-radius: 14px 0 0 14px;
 }
 .composer-dialog[open] {
   display: flex;
@@ -1717,7 +1787,6 @@ input[type="number"] {
   min-width: 0;
   min-height: 0;
   flex-direction: column;
-  gap: 8px;
   border: 1px solid var(--line);
   border-radius: 12px;
   background: var(--surface);
@@ -1727,7 +1796,6 @@ input[type="number"] {
 }
 .composer-main .field.caption {
   position: relative;
-  flex: 1 1 0;
   min-height: 120px;
 }
 .composer-main textarea {
@@ -1741,12 +1809,7 @@ input[type="number"] {
   right: 12px;
   bottom: 8px;
 }
-.composer-main .media {
-  flex: 0 0 168px;
-}
 .composer-main .dropzone {
-  gap: 3px;
-  background: var(--surface-2);
   border-style: solid;
   cursor: pointer;
 }
@@ -1759,7 +1822,6 @@ input[type="number"] {
   align-items: center;
   gap: 4px;
   color: var(--ink);
-  font-weight: 600;
 }
 .upload-foot {
   display: flex;
@@ -1780,8 +1842,10 @@ input[type="number"] {
   min-height: 0;
   flex-direction: column;
   gap: 12px;
+  overflow-y: auto; /* with every card shown the column scrolls; the cards never squeeze into each other */
 }
 .side-card {
+  flex: none;
   padding: 12px 16px;
 }
 .side-title {
@@ -1816,6 +1880,29 @@ input[type="number"] {
 }
 .select-button[aria-expanded="true"] .chevron {
   transform: rotate(180deg);
+}
+/* a long list of ticked tiers is cut with an ellipsis instead of pushing the button out of its card */
+.tiers,
+.tiers .select {
+  min-width: 0;
+}
+#tierButton .chevron {
+  flex: none;
+}
+.text-input {
+  width: 100%;
+  max-width: 420px;
+  margin-top: 8px;
+  padding: 8px 12px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: var(--surface-2);
+  color: var(--ink);
+  font: 500 14px "Work Sans", sans-serif;
+}
+.text-input:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 1px;
 }
 .select-menu {
   position: absolute;
@@ -1911,35 +1998,18 @@ input[type="number"] {
 }
 .publish {
   width: 100%;
-  min-height: 42px;
-  border-radius: 8px;
-  font-size: 15px;
 }
 .side-actions .button:not(.publish) {
   width: 100%;
-  border-radius: 8px;
 }
-.fields {
-  display: flex;
-  flex: 1;
-  flex-direction: column;
-  gap: 8px;
-  min-height: 0;
-  padding: 12px 16px 0;
-  overflow: hidden;
-}
+
 .field.caption {
   display: flex;
   flex: 0 1 190px;
   flex-direction: column;
   min-height: 72px;
 }
-.pair {
-  display: flex;
-  flex: none;
-  flex-wrap: wrap;
-  gap: 8px 16px;
-}
+
 .detail {
   display: flex;
   flex: none;
@@ -1990,22 +2060,7 @@ input[type="number"] {
 #postMessage.error {
   color: var(--bad);
 }
-.actions-row {
-  display: flex;
-  flex: none;
-  align-items: center;
-  gap: 8px;
-  margin-top: 8px;
-  padding: 12px 16px;
-  border-top: 1px solid var(--line);
-}
-.actions-row .note {
-  flex: 1 1 0;
-  min-width: 0;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
+
 .media {
   flex: 1 1 0;
   min-height: 0;
@@ -2078,6 +2133,10 @@ input[type="number"] {
   background: #000000b3;
   color: #fff;
   cursor: pointer;
+}
+.composer-main .thumb-remove {
+  top: 8px;
+  right: 8px;
 }
 .thumb-remove:hover {
   background: var(--bad);
@@ -2166,8 +2225,8 @@ input[type="number"] {
   color: var(--log-dim);
 }
 
-/* Narrower screens: icon-only sidebar. */
-@media (max-width: 1100px) {
+/* Medium screens: icon-only sidebar. Below 900px wide (or 540px tall) the sidebar is a top bar with a drawer instead. */
+@media (min-width: 900px) and (max-width: 1100px) and (min-height: 540px) {
   .shell {
     grid-template-columns: 64px minmax(0, 1fr);
   }
@@ -2175,7 +2234,7 @@ input[type="number"] {
   .nav-group,
   .brand,
   .nav-count,
-  .side-foot .status-line .nav-text {
+  .status-line .nav-text {
     display: none;
   }
   .side-brand {
@@ -2191,8 +2250,8 @@ input[type="number"] {
     justify-content: center;
     padding: 12px 0 0;
   }
-  .side-foot .status-line {
-    flex: none;
+  .side-brand .status-line {
+    margin-left: 0;
   }
   /* the login chip becomes a status dot, its meaning stays in the tooltip and label */
   .side-foot .chip {
@@ -2201,9 +2260,6 @@ input[type="number"] {
     padding: 0;
     background: currentColor;
     font-size: 0;
-  }
-  .kpi-value {
-    font-size: 20px;
   }
 }
 
@@ -2244,14 +2300,8 @@ input[type="number"] {
   .row {
     min-height: 42px;
   }
-  .fields {
-    gap: 8px;
-    padding: 8px 12px 0;
-  }
-  .actions-row {
-    margin-top: 8px;
-    padding: 8px 12px;
-  }
+  
+  
   .detail {
     min-height: 32px;
   }
@@ -2289,7 +2339,40 @@ input[type="number"] {
   line-height: 1.55;
 }
 .composer-main .media {
-  flex: 0 0 132px;
+  flex: 0 0 248px;
+}
+/* with pictures chosen the area is only as tall as they are (up to a limit); the rest goes to the caption */
+.composer-main .post-title {
+  width: 100%;
+  border: 0;
+  border-bottom: 1px solid var(--line);
+  border-radius: 0;
+  background: transparent;
+  box-shadow: none;
+  outline: none;
+  color: var(--ink);
+}
+.composer-main .post-title::placeholder {
+  color: var(--muted);
+  font-weight: 500;
+}
+.composer-main .media:has(.thumbs) {
+  flex: 0 1 auto;
+  max-height: 310px;
+}
+.composer-main .thumbs {
+  height: auto;
+  max-height: 310px;
+}
+/* the list thumbnails are fixed 44px squares; the composer's pictures fill their grid cell instead */
+.composer-main .thumbs {
+  grid-template-columns: repeat(auto-fill, minmax(160px, 1fr));
+  gap: 12px;
+}
+.composer-main .thumbs .thumb {
+  width: auto;
+  height: auto;
+  border-radius: 10px;
 }
 .composer-main .dropzone {
   gap: 4px;
@@ -2353,10 +2436,7 @@ input[type="number"] {
   font-size: 12px;
   font-weight: 600;
 }
-.chip-check span {
-  padding: 4px 8px;
-  font-size: 12px;
-}
+
 .publish {
   min-height: 40px;
   border-radius: 8px;
@@ -2540,9 +2620,7 @@ input[type="number"] {
   .icon-button.small {
     width: 44px;
   }
-  .segmented span {
-    padding: 8px 12px;
-  }
+  
   .thumb-remove {
     width: 36px;
     height: 36px;
@@ -2614,9 +2692,6 @@ textarea,
     justify-content: flex-start;
     padding: 0;
   }
-  .brand {
-    display: inline;
-  }
   .menu-button {
     display: inline-grid;
   }
@@ -2652,44 +2727,8 @@ textarea,
   .sidebar.open .nav {
     display: grid;
   }
-  .sidebar.open .nav-text,
-  .sidebar.open .nav-count {
-    display: inline;
-  }
-  .sidebar.open .nav-link {
-    justify-content: flex-start;
-    padding: 8px;
-  }
   .sidebar.open .side-foot {
     display: flex;
-    flex-direction: row;
-    flex-wrap: wrap;
-    justify-content: flex-start;
-    margin-top: auto;
-    padding: 12px 8px 0;
-    border-top: 1px solid var(--line);
-  }
-  .sidebar.open .side-foot::after {
-    content: "";
-    order: 1;
-    flex-basis: 100%;
-    height: 0;
-  }
-  .sidebar.open .side-foot .icon-button {
-    order: 2;
-  }
-  /* the 1100px rule turns the login chip into a dot; in the drawer it is a labelled chip again */
-  .sidebar.open .side-foot .chip {
-    width: auto;
-    height: auto;
-    padding: 2px 9px;
-    font-size: 12px;
-  }
-  .sidebar.open .side-foot .chip.good {
-    background: var(--good-soft);
-  }
-  .sidebar.open .side-foot .chip.warn {
-    background: var(--warn-soft);
   }
   .content {
     display: block;
@@ -2729,4 +2768,397 @@ textarea,
   *::after {
     transition: none !important;
   }
+}
+
+/* Composer: the title, the caption and the pictures are three separate boxes, not one card */
+.composer-main,
+.composer-main:focus-within {
+  gap: 12px;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  box-shadow: none;
+}
+.composer-main .post-title,
+.composer-main .field.caption,
+.composer-main .media:has(.thumbs) {
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: var(--surface);
+  transition: border-color 0.15s, box-shadow 0.15s;
+}
+.composer-main .post-title {
+  flex: none;
+  padding: 12px 16px;
+  font: 500 15px "Work Sans", sans-serif;
+}
+.composer-main .field.caption {
+  padding: 12px 16px;
+}
+.composer-main .media:has(.thumbs) {
+  box-sizing: border-box;
+}
+.composer-main .post-title:focus,
+.composer-main .field.caption:focus-within {
+  border-color: var(--accent);
+  box-shadow: 0 0 0 3px var(--accent-soft);
+}
+
+/* the upload is its own box: the drop area or the pictures, and the file names under them */
+.composer-main .upload-card {
+  display: flex;
+  flex: none;
+  flex-direction: column;
+  gap: 8px;
+  padding: 12px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: var(--surface);
+}
+.composer-main .media:has(.thumbs) {
+  padding: 0;
+  border: 0;
+  background: transparent;
+}
+.composer-main .upload-card .media {
+  flex: 0 0 210px;
+}
+.composer-main .upload-card .media:has(.thumbs) {
+  flex: 0 1 auto;
+}
+
+/* Tiers are a plain list of check boxes under "Select tiers", as on Gank, not a dropdown (a dropdown was cut off by the side column) */
+#tierButton {
+  display: none;
+}
+#tierList,
+#tierList[hidden] {
+  display: block;
+  position: static;
+  max-height: none;
+  padding: 0;
+  overflow: visible;
+  border: 0;
+  background: transparent;
+  box-shadow: none;
+}
+#tierList .check-row {
+  padding: 6px 2px;
+}
+#tierLabel {
+  color: var(--ink);
+  font-size: 14px;
+  font-weight: 600;
+}
+
+/* pay per view: two price fields side by side, rupiah for Yapp and dollars for Gank and Patreon */
+.price-field {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+/* pay per view prices: two boxes side by side, the currency inside each as a prefix, no spinner arrows */
+.price {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+}
+.price .price-field {
+  min-width: 0;
+  gap: 8px;
+  padding: 0 12px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: var(--surface-2);
+  transition: border-color 0.15s, box-shadow 0.15s;
+}
+.price .price-field:focus-within {
+  border-color: var(--accent);
+  box-shadow: 0 0 0 3px var(--accent-soft);
+}
+.price .price-field .prefix {
+  font-size: 12px;
+  font-weight: 600;
+  letter-spacing: 0.02em;
+}
+.price .price-field input {
+  flex: 1;
+  width: 100%;
+  min-width: 0;
+  padding: 9px 0;
+  border: 0;
+  background: transparent;
+  box-shadow: none;
+  outline: none;
+  text-align: right;
+  font: 500 15px "Work Sans", sans-serif;
+  -moz-appearance: textfield;
+  appearance: textfield;
+}
+.price .price-field input::-webkit-outer-spin-button,
+.price .price-field input::-webkit-inner-spin-button {
+  -webkit-appearance: none;
+  margin: 0;
+}
+
+/* categories: chosen ones as chips, then a dropdown to add more */
+.chip-tags {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.chip-tags:empty {
+  display: none;
+}
+.chip-tag {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 6px 4px 12px;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  background: var(--surface-2);
+  font-size: 13px;
+  font-weight: 500;
+}
+.chip-tag button {
+  display: grid;
+  width: 20px;
+  height: 20px;
+  place-items: center;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: transparent;
+  color: var(--muted);
+  font-size: 16px;
+  line-height: 1;
+  cursor: pointer;
+}
+.chip-tag button:hover {
+  background: var(--accent-soft);
+  color: var(--ink);
+}
+
+/* the caption is a fixed, shorter box; the upload box keeps its own size and any space left stays empty below it */
+.composer-main .field.caption {
+  flex: 0 0 268px;
+}
+
+/* our own confirm box, used for actions that cannot be undone */
+.ask-dialog {
+  width: min(420px, calc(100vw - 32px));
+}
+.ask-form {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding: 20px;
+}
+.ask-title {
+  margin: 0;
+  font-size: 17px;
+  font-weight: 600;
+}
+.ask-message {
+  margin: 0;
+  color: var(--muted);
+  font-size: 14px;
+  line-height: 1.5;
+}
+.ask-rows {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin: 0;
+}
+.ask-row {
+  display: grid;
+  grid-template-columns: 110px 1fr;
+  gap: 12px;
+  font-size: 14px;
+}
+.ask-row dt {
+  color: var(--muted);
+}
+.ask-row dd {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin: 0;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.ask-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+  margin-top: 8px;
+}
+.ask-actions .button.danger {
+  border-color: var(--bad);
+  background: var(--bad);
+  color: #fff;
+}
+
+/* shown over everything when the dashboard server stops answering */
+.offline-dialog {
+  width: min(340px, calc(100vw - 32px));
+}
+.offline-dialog::backdrop {
+  background: #09090bd9;
+}
+.offline-card {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  padding: 36px 28px 32px;
+  text-align: center;
+}
+.offline-card .offline-icon {
+  display: flex;
+  width: 52px;
+  height: 52px;
+  margin-bottom: 8px;
+  align-items: center;
+  justify-content: center;
+  border-radius: 50%;
+  background: var(--accent-soft);
+  color: var(--accent-text);
+  font-size: 26px;
+  line-height: 1; /* the glyph sits in the middle of the circle, not on the text baseline */
+}
+.offline-card .note {
+  margin: 0;
+}
+
+/* Settings: a field with its own label and Save button, so each button sits next to what it saves */
+.set-field {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin-top: 12px;
+}
+.set-field-row {
+  display: flex;
+  gap: 8px;
+}
+.set-field-row .text-input {
+  flex: 1;
+  min-width: 0;
+}
+.set-field .set-text {
+  margin: 0;
+}
+.set-main [role="status"]:empty {
+  display: none;
+}
+.set-field-row .button {
+  align-self: stretch;
+}
+
+/* what a figure is made of: one chip per platform (a line breaks between platforms, never inside one) */
+.kpi .note:has(.kpi-part) {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 2px 12px;
+}
+.kpi-part {
+  display: inline-flex;
+  gap: 6px;
+  white-space: nowrap;
+}
+.kpi-part > span {
+  color: var(--muted);
+}
+.kpi-part {
+  color: var(--ink);
+  font-variant-numeric: tabular-nums;
+}
+/* active members: each platform's own number with its name under it */
+.kpi-split {
+  display: flex;
+  gap: 24px;
+}
+.kpi-split > span {
+  display: flex;
+  flex-direction: column;
+  line-height: 1.2;
+}
+.kpi-split i {
+  color: var(--muted);
+  font-size: 12px;
+  font-style: normal;
+  font-weight: 500;
+  letter-spacing: 0;
+}
+
+/* a hint that shows on hover: a small "i" next to what it explains */
+.info {
+  margin-left: 6px;
+  color: var(--muted);
+  font-size: 16px;
+  vertical-align: -3px;
+  cursor: help;
+}
+.info:hover,
+.info:focus-visible {
+  color: var(--ink);
+}
+.info:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+  border-radius: 50%;
+}
+.set-title .info {
+  margin-left: 0;
+}
+
+/* the line under a card's figure is a hover hint now (see renderMoney), kept in the page for screen readers */
+.kpi {
+  position: relative;
+}
+.kpi .note {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+.kpi:hover {
+  border-color: var(--line-strong);
+}
+
+/* the page's hints (title="...") use the chart tip's card: one line or a short sentence, no minimum width */
+.ui-tip {
+  min-width: 0;
+  max-width: 280px;
+  line-height: 1.4;
+  overflow-wrap: anywhere;
+}
+.ui-tip {
+  inset: auto;
+  margin: 0;
+}
+
+.welcome-image {
+  display: block;
+  max-width: 100%;
+  margin-top: 12px;
+  border-radius: 8px;
+}
+
+.set-mark .material-symbols-outlined {
+  font-size: 20px;
+}
+.set-main .note {
+  max-width: 65ch;
+}
+
+/* Discord: once connected, the features lead and the connection row goes last */
+#view-discord.connected #discordBotGroup {
+  order: 2;
 }

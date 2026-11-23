@@ -25,6 +25,8 @@ assert.deepStrictEqual(gank.tiers, ['🔥 Hot & Sticky']);
 assert.strictEqual(gank.content, "i'll be cosplaying her for CF");
 assert.strictEqual(gank.price, null);
 assert.strictEqual(gank.likes, 5);
+assert.deepStrictEqual(gank.categories, []);
+assert.deepStrictEqual(normalizeGankPost({ id: 'p', title: 'x', postTags: [{ id: 'a', name: 'Booties' }, { id: 'b', name: 'PPV' }] }).categories, ['Booties', 'PPV']); // a post can be in several
 assert.strictEqual(normalizeGankPost({ id: 'p', title: 'x', accessType: 'payPerView', postPrices: { currency: 'USD', price: 10 } }).price, 10);
 assert.strictEqual(normalizeGankPost({ id: 'p', title: 'x', accessType: 'public', postPrices: { price: 10 } }).price, null); // a price only counts for pay per view
 
@@ -56,7 +58,7 @@ assert.ok(sameSizes([3, 1, 2], [1, 2, 3]));
 assert.ok(!sameSizes([1, 2], [1, 3]));
 assert.ok(!sameSizes(undefined, [1]));
 
-const post = (id: string, title: string, audience: GankPost['audience'], sizes: number[], content = ''): GankPost => ({ id, title, content, audience, tiers: [], price: null, createdAt: '2026-01-01T00:00:00Z', publishAt: null, pinned: false, likes: 0, shares: 0, comments: 0, media: sizes.map((_, i) => ({ url: `https://m/${id}-${i}.jpg`, type: 'image', sort: i })), sizes });
+const post = (id: string, title: string, audience: GankPost['audience'], sizes: number[], content = ''): GankPost => ({ id, title, content, audience, tiers: [], price: null, createdAt: '2026-01-01T00:00:00Z', publishAt: null, pinned: false, categories: [], likes: 0, shares: 0, comments: 0, media: sizes.map((_, i) => ({ url: `https://m/${id}-${i}.jpg`, type: 'image', sort: i })), sizes });
 const local = (dir: string, title: string, visibility: string, sizes: number[], hasGank = false): LocalPost => ({ dir, title, visibility, files: sizes.length, sizes, hasGank });
 
 // unique matches, a Gank-only post, an audience mismatch, a post that already has its Gank record

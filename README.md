@@ -1,8 +1,8 @@
-# elt.Bot: Yapp creator dashboard
+# elt.Bot: creator dashboard for Yapp, Gank and Patreon
 
-A local dashboard for a Yapp creator or their manager. Write a post once, post it or schedule it on Yapp, keep a backup of every post with its audience and sales, and see tiers, members and the schedule on one screen each.
+A local dashboard for a creator or their manager. Write a post once and send it to Yapp, Gank and Patreon, keep a backup of every post and product with its audience and sales, and see tiers, members, earnings and the schedule on one screen each.
 
-The original Ganknow-to-Discord bot is parked in [legacy/ganknow-discord](legacy/ganknow-discord). It does not run with the dashboard.
+The original Ganknow-to-Discord bot is parked in [legacy/ganknow-discord](legacy/ganknow-discord) and does not run; its features are coming back one at a time under Tools > Discord (below). The welcome picture's artwork and fonts are still read from that folder.
 
 ## Setup
 
@@ -12,54 +12,68 @@ npx playwright install chromium
 npm run gui
 ```
 
-Open http://127.0.0.1:4173. `npm run stop` shuts the dashboard down. On Windows, `elt.Bot Dashboard.exe` starts the same thing. Press N anywhere to start a new post.
+Open http://127.0.0.1:4173. `npm run stop` shuts the dashboard down, and so does the power button at the bottom left. On Windows, `elt.Bot Dashboard.exe` starts the same thing (build it with `npm run build-exe`; it is not in git). Press N anywhere to start a new post. If the dashboard stops, the page shows a "turned off" screen and reloads by itself when it is back.
 
 ## The dashboard
 
 | Section | What it shows |
 | --- | --- |
-| Home | Setup progress, revenue, sales, active members, what is scheduled, how your posts perform, earnings by month |
-| Posts | Every backed-up post with its audience, tiers or price, date, sales and revenue. Search and filter by audience |
+| Home | Revenue, memberships, pay per view, products, active members, what is scheduled, earnings by day or month, the newest posts |
+| Posts | Every backed-up post with its audience, tiers or price, date, sales and revenue. Search and filter by audience. Click one to see it like a post |
+| Products | Each shop product once, with its Yapp and Gank prices, sales and the links buyers receive |
 | Schedule | A calendar and the queue of scheduled posts, drafts and posts already sent |
-| Members | Each membership tier with its price, active members, all members and sales |
+| Members | Each membership tier per platform with its price and members |
 | Activity | What the bot did, for posts and previews |
-| Settings | Your Yapp login and the backup tools |
+| Settings | The platform logins and the backup tools |
+| Tools > Discord | The Discord bot token and channel, with a test message (more of the old bot's features are coming back here) |
 
-Every section fits one screen. Long lists page with Previous and Next. Below 900 pixels wide or 540 tall the layout stacks and the page scrolls.
+The Yapp, Gank and Patreon pills at the top of Home, Members and Products show or hide that platform. Every section fits one screen; long lists page with Previous and Next. Hints show on hover, in a small card.
 
-## Connect Yapp
+## Connect the platforms
 
-Choose **Connect Yapp** (Settings, or the setup banner on Home). A Yapp window opens; sign in there with your email and the window closes by itself. The session is kept in `data/sessions`, your membership tiers load, and from then on the app can back up and post for you. Google refuses sign-in inside this window; if you use Google, Settings has a fallback (a script you run in your own browser, then upload the `yapp.json` it saves).
+- **Yapp**: **Connect Yapp** opens a Yapp window; sign in with your email and it closes by itself. Google refuses sign-in inside that window, so Settings has a fallback (a script you run in your own browser, then upload the `yapp.json` it saves).
+- **Gank**: **Connect Gank** does the same with a Gank window, with the same Google fallback (`gank.json`). See `docs/gank-knowledge.md`.
+- **Patreon**: two things in Settings. The Creator's Access Token (patreon.com/portal) lets the app read your tiers and patrons. The `session_id` cookie from your browser's cookies for patreon.com lets it post; it expires, so paste it again when posting stops working. See `docs/patreon-knowledge.md`.
 
-## Post to Yapp
+Sessions stay in `data/sessions` on this computer.
 
-Choose **New post**. Write the caption, add photos or videos (drop them on the dialog), pick Members only (with tiers), Pay per view (with a price) or Public, and choose Now or a time on Yapp. **Preview** posts nothing. **Post now** or **Schedule** asks you to confirm. Yapp publishes scheduled posts itself, even if this app is closed; to cancel or move one, use Yapp's Scheduled tab.
+## Post
 
-From a terminal: `npm run post -- Outbox/<folder>` is a dry run, add `--live` to publish. A post folder holds `caption.txt`, `post.json` and the media; see [src/hub/outbox.ts](src/hub/outbox.ts) for the format, including the optional `publishAt`.
+Choose **New post**. Write a title and, if you want, a caption. Yapp posts the title only; Gank and Patreon show both. Add photos or videos, pick Members only (tick the tiers), Pay per view (a rupiah price for Yapp and a dollar price for Gank and Patreon; type one and the other fills in at today's rate) or Public, choose the platforms under **Post to**, and Now or a time. **Preview** posts nothing. **Publish** sends it at once and the sheet stays open until it is done. Your title, caption and prices are kept as a draft in the browser while you type.
 
-## Back up your Yapp posts
+Limits: Patreon takes pictures and text only (no video, no schedule) and a tier always includes the tiers above it. Yapp publishes scheduled posts itself, even if this app is closed. Gank categories (several allowed) show when Gank is a target.
 
-Once Yapp is connected, choose **Back up now** in Settings (or the setup banner). It reads your posts from Yapp (published, drafts and scheduled) and saves each as a folder `Content/posts/<date>-<title>-<id>/` with `post.md`, `meta.json` (audience, tiers, price, dates, sales, revenue) and its media. It keeps track of what is saved: a post already in `Content/posts/` (matched by the id in `meta.json`) is skipped, only its missing media is downloaded and its sales and audience are refreshed, so running it again is quick. Posts you delete on Yapp stay in `Content/`. The Library fills in by itself. The browser script (copy it from Settings) still works but does not skip saved posts. Backups from the first version have no id or audience; run the backup again and delete the old numbered folders.
+From a terminal: `npm run post -- Outbox/<folder>` is a dry run, add `--live --yes` to publish. A post folder holds `caption.txt`, `post.json` (visibility, tiers, price and `priceUsd`, `title`, `categories`, optional `publishAt`) and the media; see [src/hub/outbox.ts](src/hub/outbox.ts).
 
-## Gank
+## Back up your posts and products
 
-Gank is connected with its login token instead of a sign-in window (see `docs/gank-knowledge.md`): in Settings, copy the Gank session script, run it in the console on ganknow.com while signed in, and upload the `gank.json` it saves. The Yapp | Gank switch on Home and Members then shows Gank's earnings in dollars and your tiers. **Back up now** saves your Gank posts into the same `Content/posts/` as Yapp's: a post on both platforms is one folder with a record for each (photos saved once; a different copy on Gank is kept as `gank-media-N`), a post on one platform only is marked "Only on Yapp" or "Only on Gank", and a post with another audience on each platform shows both pills.
+**Back up now** in Settings reads your posts from Yapp (published, drafts, scheduled) and Gank, and your Yapp and Gank products. Each post is a folder `Content/posts/<date> <Title>/` (for example `2026-11-22 I bought a new sports bra`) with `post.md`, `meta.json` (id, audience, tiers, price, dates, sales, and one record per platform) and its media. A post on both platforms is one folder with a record for each; a post on one platform is marked "Only on Yapp" or "Only on Gank". Running it again is quick: saved posts are matched by id, only missing media is downloaded and sales and audience are refreshed. Posts you delete on Yapp stay in `Content/`. It also runs after every post you send, so the new post shows up in the Library. Products go to `Content/products/<date> <Title>/` with price, sales, description, thumbnail and the links buyers get (Drive links are saved, not the files). Patreon has no backup; posts this app sent are marked from the ids it recorded.
 
-## Products
+`npm run rename-posts -- --apply` renames older folders to the readable form (stop the dashboard first); every rename is logged in `data/folder-renames.json` so it can be undone.
 
-**Back up now** also saves your Yapp products to `Content/products/`: price, discount, slots, sales, revenue, description, thumbnail and the links buyers receive. Yapp's digital downloads are usually Google Drive links, so the link is saved, not the files behind it. The Products page lists them. Home's revenue is the all-time total from Yapp's Analytics page (memberships, products, pay per view, tips), refreshed every 15 minutes.
+## Discord
+
+Tools > Discord brings back the old bot's features. Paste the bot token and the ID of the channel it posts in (Developer Portal for the token; Discord's Developer Mode, then right-click the channel, Copy Channel ID); both are checked with Discord before they are saved in `data/sessions/discord.json`. Once connected, the page leads with the features and the connection shrinks to one row with Change.
+
+- **New posts**: tells the channel about new Gank posts, oldest first, at most 10 per click, after a confirm box. Nothing is announced until you press Start from now, so the back catalogue is never posted; Skip them moves on without sending. Members and pay per view posts go out as a title and a link only, never their pictures.
+- **Welcome new members**: logs the bot in and posts a welcome picture when someone joins. Needs Server Members Intent switched on in the Developer Portal (Bot, Privileged Gateway Intents). Preview draws a sample and sends nothing.
+- **Forbidden channel**: off until you switch it on. Plain chat in the channel IDs you give deletes that member's last hour of messages and times them out for an hour; a message that mentions @everyone, @here or someone deletes all their messages and bans them. Staff and the server owner are never touched. The bot needs Ban Members, Moderate Members and Manage Messages and a role above the people it acts on. Try it on a throwaway server first.
+
+## Patreon back-fill scripts
+
+For copying saved posts and products to Patreon (they post for real, oldest first, with notifications off, and remember what is done): `npx ts-node src/hub/patreonBackfill.ts [count]`, `patreonProducts.ts [count]`, and `patreonReplace.ts` to put the full-size pictures on posts already made. Start with a count of 1 and check the result on Patreon.
 
 ## Layout
 
 | Path | What |
 | --- | --- |
 | `src/guiServer.ts` | Dashboard server |
-| `src/hub/` | Post package format, queue, library, publisher, Yapp automation |
-| `public/` | The dashboard, plus the browser scripts (backup, session) |
-| `Content/posts/`, `Content/products/` | Your Yapp backup, one folder per post or product (local only). Post folders that land directly in `Content/` are moved into `posts/` automatically |
-| `Outbox/`, `data/` | Drafts, sessions, caches (local only) |
-| `docs/yapp-knowledge.md` | What Yapp's docs say, summarized, and what the live app does |
-| `launcher/` | Windows launcher for the dashboard |
+| `src/hub/` | Post package format, queue, library, publishers (Yapp, Gank, Patreon), backups, Patreon scripts, the Discord bot (`discord.ts`, `announce.ts`, `discordBot.ts`, `moderation.ts`, `welcomeBanner.ts`) |
+| `public/` | The dashboard: `index.html`, `styles.css` and its scripts in load order (`core.js`, `shell.js`, `earnings.js`, `screens.js`, `forms.js`, `composer.js`, `boot.js`, `discord.js`), plus the browser scripts (backup, session export) |
+| `Content/posts/`, `Content/products/` | Your backup, one folder per post or product (local only) |
+| `Outbox/`, `data/` | Drafts, sessions, caches, records of what was posted (local only) |
+| `docs/` | What each platform's docs and live app do: `yapp-knowledge.md`, `gank-knowledge.md`, `gank-posting-plan.md`, `patreon-knowledge.md` |
+| `launcher/` | Windows launcher for the dashboard (its build output and the exe are not in git) |
 | `legacy/ganknow-discord/` | The parked Ganknow and Discord bot |
 
 Tests: `npm test`.

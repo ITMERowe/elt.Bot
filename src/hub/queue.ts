@@ -7,6 +7,7 @@ import { describeAudience, readPackage } from './outbox';
 export interface PublishRecord {
   at: string; // when we posted or scheduled it
   scheduledFor?: string; // set when the platform will publish it later
+  pending?: boolean; // a send started and never finished (see publish.ts)
 }
 export type QueueState = 'draft' | 'scheduled' | 'posted';
 
@@ -19,8 +20,15 @@ export interface QueueItem {
   platforms: Record<string, PublishRecord>;
 }
 
-export const readPublished = (file: string): Record<string, Record<string, PublishRecord>> =>
-  fs.existsSync(file) ? JSON.parse(fs.readFileSync(file, 'utf8')) : {};
+// A damaged file is not read as empty: that would forget what was posted and let it go out twice.
+export function readPublished(file: string): Record<string, Record<string, PublishRecord>> {
+  if (!fs.existsSync(file)) return {};
+  try {
+    return JSON.parse(fs.readFileSync(file, 'utf8'));
+  } catch {
+    throw new Error(`${path.basename(file)} cannot be read. Fix or restore it before posting, or a post could go out twice.`);
+  }
+}
 
 export function queueState(records: Record<string, PublishRecord> = {}, now = new Date()): QueueState {
   const list = Object.values(records);

@@ -1,4 +1,5 @@
 import * as fs from 'fs';
+import { writeFileAtomic } from './atomic';
 import * as path from 'path';
 import { chromium } from 'playwright';
 import { SESSION_FILE, hasYappSession } from './publishers/yapp';
@@ -129,8 +130,7 @@ export async function fetchYappAnalytics(): Promise<Analytics> {
       last30: revenueOf(await get('summary', monthAgo, today)),
       daily: dailyOf(await get('earning/daily', FIRST_DAY, today))
     };
-    fs.mkdirSync(path.dirname(CACHE_FILE), { recursive: true });
-    fs.writeFileSync(CACHE_FILE, JSON.stringify(analytics));
+    writeFileAtomic(CACHE_FILE, JSON.stringify(analytics));
     return analytics;
   } finally {
     await browser.close();

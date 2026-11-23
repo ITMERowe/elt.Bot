@@ -1,4 +1,5 @@
 import * as fs from 'fs';
+import { writeFileAtomic } from './atomic';
 import * as path from 'path';
 
 // US dollars to rupiah, for the Both view of Home, which adds Gank's dollars to Yapp's rupiah. The rate is an estimate
@@ -32,7 +33,6 @@ export async function fetchUsdIdr(now = new Date()): Promise<Rate> {
   const idrPerUsd = rateFromResponse(await response.json());
   if (idrPerUsd === null) throw new Error('The exchange rate service did not return a usable rate');
   const rate = { idrPerUsd, fetchedAt: now.toISOString() };
-  fs.mkdirSync(path.dirname(FILE), { recursive: true });
-  fs.writeFileSync(FILE, JSON.stringify(rate));
+  writeFileAtomic(FILE, JSON.stringify(rate));
   return rate;
 }

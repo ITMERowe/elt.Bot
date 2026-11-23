@@ -1,0 +1,80 @@
+import * as fs from 'fs';
+import * as path from 'path';
+import { PostPackage } from '../outbox';
+import { hasPatreonWeb, webCall } from '../patreonWeb';
+import { readCachedRate } from '../rates';
+import { mimeFor } from './gankPlan';
+import { newDraftBody, patchBody, patreonCannotPost, PatreonAudience, PatreonRule, PatreonTierInfo, planPatreonPost } from './patreonPlan';
+
+// Posting to Patreon with the signed-in session, through the same site calls its editor makes (see patreonPlan.ts).
+// Text and image posts: video upload and scheduling are not mapped. Free, members (tiers) and pay per post are.
+export const patreonReady = (): string | null => (hasPatreonWeb() ? null : 'no session, paste your Patreon session cookie in Settings');
+export { patreonCannotPost };
+
+export interface LoadedAudience extends PatreonAudience { freeRuleId: string }
+
+// The campaign's access rules and tiers, read with the session. Reading is safe: nothing is written.
+export async function loadPatreonAudience(): Promise<LoadedAudience> {
+  const me = await webCall('GET', '/api/current_user?include=campaign&json-api-version=1.0');
+  const campaign = (me?.included ?? []).find((item: any) => item.type === 'campaign');
+  if (!campaign) throw new Error('Patreon shows no campaign for this login. Is the cookie from the creator account?');
+  const page = await webCall('GET', `/api/campaigns/${encodeURIComponent(campaign.id)}?include=access_rules,access_rules.tier&json-api-version=1.0`);
+  const included: any[] = page?.included ?? [];
+  const rules: PatreonRule[] = included.filter(item => item.type === 'access-rule')
+    .map(item => ({ id: String(item.id), type: String(item.attributes?.access_rule_type ?? ''), tierId: item.relationships?.tier?.data?.id ? String(item.relationships.tier.data.id) : null }));
+  const tiers: PatreonTierInfo[] = included.filter(item => item.type === 'reward' && item.id !== '-1')
+    .map(item => ({ id: String(item.id), title: String(item.attributes?.title ?? ''), amountCents: Number(item.attributes?.amount_cents ?? 0) }));
+  const free = rules.find(rule => rule.type === 'public');
+  if (!free) throw new Error('Patreon sent no public access rule, so a free post cannot be built.');
+  return { rules, tiers, freeRuleId: free.id };
+}
+
+// An image goes up in two steps, as the editor does it (captured 2026-11-22): Patreon creates a media record and hands back
+// the fields for its storage bucket, then the file is POSTed to that bucket as a form (the file as the last field).
+// shortcut: the body of the first call was not captured, so it is a best guess from the record Patreon answers with; fix it from
+// Patreon's error text if it refuses. Whole file in memory, fine for images.
+async function uploadImage(postId: string, file: string): Promise<string> {
+  const bytes = fs.readFileSync(file);
+  const media = await webCall('POST', '/api/media', { data: { type: 'media', attributes: { state: 'pending_upload', file_name: path.basename(file), size_bytes: bytes.length, owner_id: postId, owner_type: 'post', owner_relationship: 'main' } } });
+  const attributes = media?.data?.attributes;
+  if (!media?.data?.id || !attributes?.upload_url || !attributes?.upload_parameters) throw new Error(`Patreon did not return upload details for ${path.basename(file)}`);
+  const form = new FormData();
+  for (const [name, value] of Object.entries(attributes.upload_parameters)) form.append(name, String(value));
+  form.append('file', new Blob([bytes], { type: /\.jfif$/i.test(file) ? 'image/jpeg' : mimeFor(file) }), path.basename(file));
+  const stored = await fetch(attributes.upload_url, { method: 'POST', body: form, signal: AbortSignal.timeout(10 * 60_000) });
+  if (!stored.ok) throw new Error(`Patreon's storage refused ${path.basename(file)} (${stored.status})`);
+  return String(media.data.id);
+}
+
+// draftOnly: creates the draft and saves it as the editor's autosave does, but does not publish it.
+export async function publishToPatreon(pkg: PostPackage, options: { draftOnly?: boolean; notify?: boolean; priceUsd?: number } = {}): Promise<string> {
+  const audience = await loadPatreonAudience();
+  const plan = planPatreonPost(pkg, audience, readCachedRate()?.idrPerUsd, options.priceUsd ?? pkg.priceUsd); // throws with a clear reason before anything is created
+  for (const warning of plan.warnings) console.log(`  patreon: note, ${warning}`);
+  const draft = await webCall('POST', '/api/posts/new', newDraftBody());
+  const id = String(draft?.data?.id ?? '');
+  if (!id) throw new Error('Patreon did not return a draft id');
+  const mediaIds: string[] = [];
+  for (const [index, file] of plan.files.entries()) {
+    console.log(`  patreon: uploading ${path.basename(file)} (${index + 1} of ${plan.files.length})`);
+    mediaIds.push(await uploadImage(id, file));
+  }
+  if (mediaIds.length) await webCall('PATCH', `/api/posts/${id}`, { data: { post_type: 'image_file' }, meta: { auto_save: true } }); // the editor does this once the first image is up
+  await webCall('PATCH', `/api/posts/${id}`, patchBody(plan, id, !options.draftOnly, audience.freeRuleId, mediaIds, options.notify ?? true));
+  console.log(`  patreon: ${options.draftOnly ? 'draft saved, not published: ' : ''}https://www.patreon.com/posts/${id}`);
+  return id;
+}
+
+// Swaps the pictures of a post already published: uploads the new ones, then saves the post with them listed in place of the old.
+// The post stays published with the same audience; notify defaults to false so patrons are not emailed about an edit.
+export async function replacePatreonImages(postId: string, pkg: PostPackage, options: { priceUsd?: number } = {}): Promise<any> {
+  const audience = await loadPatreonAudience();
+  const plan = planPatreonPost(pkg, audience, readCachedRate()?.idrPerUsd, options.priceUsd);
+  if (!plan.files.length) throw new Error('No pictures to put on the post.');
+  const mediaIds: string[] = [];
+  for (const [index, file] of plan.files.entries()) {
+    console.log(`  patreon: uploading ${path.basename(file)} (${index + 1} of ${plan.files.length})`);
+    mediaIds.push(await uploadImage(postId, file));
+  }
+  return webCall('PATCH', `/api/posts/${postId}`, patchBody(plan, postId, true, audience.freeRuleId, mediaIds, false));
+}
