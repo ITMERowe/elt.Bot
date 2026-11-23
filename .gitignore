@@ -14,3 +14,8 @@ data/
 legacy/ganknow-discord/data/
 legacy/ganknow-discord/tmp/
 .agents/
+
+# Windows launcher build output (rebuild with npm run build-exe)
+launcher/bin/
+launcher/obj/
+*.exe
