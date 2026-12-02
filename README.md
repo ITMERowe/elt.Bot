@@ -14,5 +14,4 @@ You need the [elt.Bot dashboard](https://github.com/ITMERowe/elt.Bot) running fi
 
 Download this page with **Code > Download ZIP** and unzip it.
 
-- **Chrome or Edge:** open `chrome://extensions` (or `edge://extensions`), turn on **Developer mode**, choose **Load unpacked** and pick the `addon` folder.
 Open `about:debugging#/runtime/this-firefox`, choose **Load Temporary Add-on** and pick `addon/manifest.json`. It is removed when the browser closes, until a Mozilla-signed version is available.
