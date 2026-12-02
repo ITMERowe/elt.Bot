@@ -1,3 +1,4 @@
+import { sidecar } from '../hub/sidecar';
 import { contentDir } from '../hub/libraryLocation';
 import * as fs from 'fs';
 import * as path from 'path';
@@ -32,7 +33,7 @@ async function one(dir: string, meta: any, patreonId: string): Promise<boolean> 
 // with no argument: every post in the backfill record, remembered by Patreon id in data/patreon-replaced.json so a rerun carries on
 async function main() {
   const done: Record<string, string> = JSON.parse(fs.readFileSync(path.resolve('data/patreon-backfill.json'), 'utf8'));
-  const metaOf = (dir: string): any => { try { return JSON.parse(fs.readFileSync(path.join(POSTS, dir, 'meta.json'), 'utf8')); } catch { return undefined; } };
+  const metaOf = (dir: string): any => { try { return JSON.parse(fs.readFileSync(sidecar(POSTS, dir, 'meta.json'), 'utf8')); } catch { return undefined; } };
   const replaced = toPatreonIds(fs.existsSync(DONE) ? JSON.parse(fs.readFileSync(DONE, 'utf8')) : [], dir => done[metaOf(dir)?.id]);
   const only = process.argv[2];
   if (only && !done[metaOf(only)?.id]) throw new Error(`${only} is not on Patreon yet`);

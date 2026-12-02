@@ -1,3 +1,4 @@
+import { sidecar } from '../hub/sidecar';
 import { contentDir } from '../hub/libraryLocation';
 import * as fs from 'fs';
 import * as path from 'path';
@@ -12,7 +13,7 @@ const POSTS = path.join(contentDir(), 'posts');
   const byId = new Map((await fetchGankPosts()).map(normalizeGankPost).map(post => [post.id, post.categories]));
   let changed = 0;
   for (const dir of fs.readdirSync(POSTS)) {
-    const file = path.join(POSTS, dir, 'meta.json');
+    const file = sidecar(POSTS, dir, 'meta.json');
     if (!fs.existsSync(file)) continue;
     const meta = JSON.parse(fs.readFileSync(file, 'utf8'));
     const categories = byId.get(meta.platforms?.gank?.id);

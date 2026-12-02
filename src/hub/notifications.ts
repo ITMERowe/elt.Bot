@@ -1,3 +1,4 @@
+import { sidecar } from './sidecar';
 import * as fs from 'fs';
 import * as path from 'path';
 import { writeFileAtomic } from './atomic';
@@ -131,7 +132,7 @@ function longSide(file: string): number | null {
 export function housekeepingFor(postsDir: string, now = new Date()): Notification[] {
   const noLink: string[] = []; const small: string[] = [];
   for (const dir of fs.existsSync(postsDir) ? fs.readdirSync(postsDir) : []) {
-    let meta: any; try { meta = JSON.parse(fs.readFileSync(path.join(postsDir, dir, 'meta.json'), 'utf8')); } catch { continue; }
+    let meta: any; try { meta = JSON.parse(fs.readFileSync(sidecar(postsDir, dir, 'meta.json'), 'utf8')); } catch { continue; }
     if (meta.type !== 'published') continue;
     const files: string[] = Array.isArray(meta.files) ? meta.files : [];
     // turbo.cr is only for Patreon, which takes no videos: a post already there has its link in the post itself

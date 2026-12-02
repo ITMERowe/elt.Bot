@@ -1,3 +1,4 @@
+import { moveSidecar, sidecar } from './sidecar';
 import * as fs from 'fs';
 import * as path from 'path';
 import { audienceText, MEDIA_FILE, Visibility } from './outbox';
@@ -44,7 +45,7 @@ function yappIdsIn(postsDir: string): Set<string> {
   const ids = new Set<string>();
   if (!fs.existsSync(postsDir)) return ids;
   for (const dir of fs.readdirSync(postsDir)) {
-    try { const id = yappIdOf(JSON.parse(fs.readFileSync(path.join(postsDir, dir, 'meta.json'), 'utf8'))); if (id) ids.add(id); } catch { /* not a saved post */ }
+    try { const id = yappIdOf(JSON.parse(fs.readFileSync(sidecar(postsDir, dir, 'meta.json'), 'utf8'))); if (id) ids.add(id); } catch { /* not a saved post */ }
   }
   return ids;
 }
@@ -55,7 +56,7 @@ export function movePostsIntoFolder(contentDir: string): number {
   let moved = 0;
   for (const entry of fs.readdirSync(contentDir, { withFileTypes: true })) {
     if (!entry.isDirectory() || entry.name === 'posts' || entry.name === 'products') continue;
-    const metaFile = path.join(contentDir, entry.name, 'meta.json');
+    const metaFile = sidecar(contentDir, entry.name, 'meta.json');
     if (!fs.existsSync(metaFile)) continue;
     try {
       if (!JSON.parse(fs.readFileSync(metaFile, 'utf8')).id) continue;
@@ -66,6 +67,7 @@ export function movePostsIntoFolder(contentDir: string): number {
       if (id && yappIdsIn(postsDir).has(id)) continue;
       fs.mkdirSync(postsDir, { recursive: true });
       fs.renameSync(path.join(contentDir, entry.name), target);
+      moveSidecar(path.join(contentDir, entry.name), target);
       moved++;
     } catch { /* unreadable or locked: left where it is */ }
   }
@@ -81,7 +83,7 @@ export function moveRemovedPosts(contentDir: string): number {
   if (!fs.existsSync(postsDir)) return 0;
   let moved = 0;
   for (const entry of fs.readdirSync(postsDir, { withFileTypes: true })) {
-    const metaFile = path.join(postsDir, entry.name, 'meta.json');
+    const metaFile = sidecar(postsDir, entry.name, 'meta.json');
     if (!entry.isDirectory() || !fs.existsSync(metaFile)) continue;
     try {
       const meta = JSON.parse(fs.readFileSync(metaFile, 'utf8'));
@@ -90,6 +92,7 @@ export function moveRemovedPosts(contentDir: string): number {
       if (fs.existsSync(target)) continue;
       fs.mkdirSync(removedDir, { recursive: true });
       fs.renameSync(path.join(postsDir, entry.name), target);
+      moveSidecar(path.join(postsDir, entry.name), target);
       moved++;
     } catch { /* unreadable or locked: left where it is */ }
   }
@@ -100,12 +103,12 @@ export function moveRemovedPosts(contentDir: string): number {
 // and the media files that exist on disk. Folder names are checked by the caller.
 export function readPost(contentDir: string, dir: string): { caption: string; files: string[] } | null {
   const folder = path.join(contentDir, dir);
-  const metaFile = path.join(folder, 'meta.json');
+  const metaFile = sidecar(folder, 'meta.json');
   if (!fs.existsSync(metaFile)) return null;
   try {
     const meta = JSON.parse(fs.readFileSync(metaFile, 'utf8'));
     const files = (Array.isArray(meta.files) ? meta.files : []).filter((file: unknown) => typeof file === 'string' && MEDIA_FILE.test(file) && fs.existsSync(path.join(folder, file)));
-    const postFile = path.join(folder, 'post.md');
+    const postFile = sidecar(folder, 'post.md');
     const caption = fs.existsSync(postFile) ? fs.readFileSync(postFile, 'utf8').split('\n\n').slice(2).join('\n\n').trim() : '';
     return { caption, files };
   } catch {
@@ -218,7 +221,7 @@ export function planDateRenames(postsDir: string): FolderRename[] {
   for (const entry of fs.readdirSync(postsDir, { withFileTypes: true })) {
     if (!entry.isDirectory() || !/^\d{4}-\d{2}-\d{2}-/.test(entry.name)) continue;
     let date: string;
-    try { date = postedOn(JSON.parse(fs.readFileSync(path.join(postsDir, entry.name, 'meta.json'), 'utf8'))).slice(0, 10); } catch { continue; }
+    try { date = postedOn(JSON.parse(fs.readFileSync(sidecar(postsDir, entry.name, 'meta.json'), 'utf8'))).slice(0, 10); } catch { continue; }
     if (!/^\d{4}-\d{2}-\d{2}$/.test(date) || entry.name.startsWith(date + '-')) continue;
     const to = date + entry.name.slice(10);
     if (taken.has(to)) continue;
@@ -239,7 +242,7 @@ export function planHumanRenames(folder: string, describe: (meta: any) => { date
   for (const entry of fs.readdirSync(folder, { withFileTypes: true })) {
     if (!entry.isDirectory()) continue;
     try {
-      const { date, title } = describe(JSON.parse(fs.readFileSync(path.join(folder, entry.name, 'meta.json'), 'utf8')));
+      const { date, title } = describe(JSON.parse(fs.readFileSync(sidecar(folder, entry.name, 'meta.json'), 'utf8')));
       if (/^\d{4}-\d{2}-\d{2}$/.test(date.slice(0, 10))) entries.push({ name: entry.name, want: humanFolder(date, title) });
     } catch { continue; } // no usable meta.json: left alone
   }
@@ -264,7 +267,7 @@ export function stampPostDates(postsDir: string): number {
     if (!entry.isDirectory()) continue;
     const folder = path.join(postsDir, entry.name);
     try {
-      const when = new Date(postedOn(JSON.parse(fs.readFileSync(path.join(folder, 'meta.json'), 'utf8'))));
+      const when = new Date(postedOn(JSON.parse(fs.readFileSync(sidecar(folder, 'meta.json'), 'utf8'))));
       if (Number.isNaN(when.getTime()) || Math.abs(fs.statSync(folder).mtimeMs - when.getTime()) < 2000) continue;
       fs.utimesSync(folder, when, when);
       stamped++;
@@ -281,6 +284,7 @@ export function applyDateRenames(postsDir: string, plan: FolderRename[]): { done
     try {
       if (fs.existsSync(path.join(postsDir, rename.to))) throw new Error('a folder with the new name already exists');
       fs.renameSync(path.join(postsDir, rename.from), path.join(postsDir, rename.to));
+      moveSidecar(path.join(postsDir, rename.from), path.join(postsDir, rename.to));
       done.push(rename);
     } catch (error) { failed.push({ from: rename.from, error: error instanceof Error ? error.message : String(error) }); }
   }
@@ -295,7 +299,7 @@ export function listLibrary(contentDir: string): { items: LibraryItem[]; legacy:
   const next = new Map<string, Parsed>();
   for (const entry of fs.readdirSync(contentDir, { withFileTypes: true })) {
     if (!entry.isDirectory()) continue;
-    const metaFile = path.join(contentDir, entry.name, 'meta.json');
+    const metaFile = sidecar(contentDir, entry.name, 'meta.json');
     let mtime: number;
     try { mtime = fs.statSync(metaFile).mtimeMs; } catch { continue; } // no meta.json
     const known = parsed.get(metaFile);

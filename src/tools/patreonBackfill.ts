@@ -1,3 +1,4 @@
+import { sidecar } from '../hub/sidecar';
 import { contentDir } from '../hub/libraryLocation';
 import * as fs from 'fs';
 import * as path from 'path';
@@ -25,7 +26,7 @@ const productsDone = readJson(PRODUCTS_DONE_FILE);
 
 const postedOn = (meta: any): string => meta.platforms?.gank?.createdAt || meta.createdAt || '';
 const metaIn = (root: string) => fs.readdirSync(root).flatMap(dir => {
-  try { return [{ dir, meta: JSON.parse(fs.readFileSync(path.join(root, dir, 'meta.json'), 'utf8')) }]; } catch { return []; }
+  try { return [{ dir, meta: JSON.parse(fs.readFileSync(sidecar(root, dir, 'meta.json'), 'utf8')) }]; } catch { return []; }
 });
 
 interface Item { kind: 'post' | 'product'; dir: string; meta: any; at: string }

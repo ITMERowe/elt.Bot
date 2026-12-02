@@ -1,6 +1,8 @@
+import { sidecar, useSidecarRoot } from './sidecar';
 import * as assert from 'assert';
 import * as fs from 'fs';
 import * as os from 'os';
+useSidecarRoot(require('fs').mkdtempSync(require('path').join(require('os').tmpdir(), 'elt-sidecar-')));
 import * as path from 'path';
 
 // everything the module saves goes under ./data of the current folder, so the test works in a temporary one
@@ -43,7 +45,7 @@ assert.strictEqual(all[0].detail, 'Gank login expired'); // an empty error is no
 const posts = path.join(work, 'posts');
 const post = (dir: string, meta: object, files: Record<string, Buffer>) => {
   fs.mkdirSync(path.join(posts, dir), { recursive: true });
-  fs.writeFileSync(path.join(posts, dir, 'meta.json'), JSON.stringify({ type: 'published', ...meta }));
+  fs.writeFileSync(sidecar(posts, dir, 'meta.json'), JSON.stringify({ type: 'published', ...meta }));
   for (const [name, bytes] of Object.entries(files)) fs.writeFileSync(path.join(posts, dir, name), bytes);
 };
 const jpeg = (side: number) => Buffer.from([0xff, 0xd8, 0xff, 0xc0, 0, 0x11, 8, side >> 8, side & 255, side >> 8, side & 255, 3, 0, 0, 0, 0, 0, 0, 0, 0]);

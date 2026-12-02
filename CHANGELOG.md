@@ -1,6 +1,7 @@
 # Changelog
 
 ## 2026-12-02 (audit fixes; sign in with your own browser)
+- The library folder now holds only pictures and videos. `meta.json`, `post.md` and `product.md` moved to `data/library-data/<posts|products>/<folder>/` (`sidecar.ts`: `sidecar()`, `moveSidecar()`, `migrateSidecars()`); folder renames and moves take the details along, and `contentDir()`, the dashboard start and choosing a library run the one-time move (originals are copied to `data/backups/library-details-before-move/` and each copy is checked before a file is removed). A library folder is recognised by its marker or a posts folder, not by a meta.json. The folder picker is the modern Explorer-style window (`folderPicker.ts`).
 - A send whose outcome is unknown (no answer, a timeout or a server error on the final call; Yapp's composer not closing after submit) now keeps its "sent" mark, so a retry cannot post twice (`unclearSend.ts`). Yapp's check that the new post shows in the feed is now a note, not a failure.
 - A platform that was asked for but is not ready, unknown, unable to take the post, or still unconfirmed now counts as a failure, in previews too.
 - `patreonBackfill.ts` needs `--live` to post (`--dry` is gone); `patreonProducts.ts` is no longer a command. `patreonReplace.ts` leaves suspended posts alone and records finished posts by Patreon id (the old folder-name record is converted on the next run).

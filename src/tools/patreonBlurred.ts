@@ -1,3 +1,4 @@
+import { sidecar } from '../hub/sidecar';
 import { contentDir } from '../hub/libraryLocation';
 import * as fs from 'fs';
 import * as path from 'path';
@@ -18,7 +19,7 @@ const DRIVE = path.resolve('data/drive-links.json');
 (async () => {
   const dir = process.argv[2];
   if (!dir) throw new Error('Usage: patreonBlurred.ts <post folder name>');
-  const meta = JSON.parse(fs.readFileSync(path.join(POSTS, dir, 'meta.json'), 'utf8'));
+  const meta = JSON.parse(fs.readFileSync(sidecar(POSTS, dir, 'meta.json'), 'utf8'));
   const patreonId = done[meta.id];
   if (!patreonId) throw new Error(`${dir} is not on Patreon`);
   const built = postPackage(dir, meta);

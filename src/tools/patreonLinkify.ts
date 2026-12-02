@@ -1,3 +1,4 @@
+import { sidecar } from '../hub/sidecar';
 import { contentDir } from '../hub/libraryLocation';
 import * as fs from 'fs';
 import * as path from 'path';
@@ -17,7 +18,7 @@ const LINKED = path.resolve('data/patreon-linked.json');
 const linked: string[] = fs.existsSync(LINKED) ? JSON.parse(fs.readFileSync(LINKED, 'utf8')) : [];
 const readJson = (file: string): Record<string, string> => (fs.existsSync(file) ? JSON.parse(fs.readFileSync(file, 'utf8')) : {});
 const metaIn = (root: string) => fs.readdirSync(root).flatMap(dir => {
-  try { return [{ dir, meta: JSON.parse(fs.readFileSync(path.join(root, dir, 'meta.json'), 'utf8')) }]; } catch { return []; }
+  try { return [{ dir, meta: JSON.parse(fs.readFileSync(sidecar(root, dir, 'meta.json'), 'utf8')) }]; } catch { return []; }
 });
 
 (async () => {

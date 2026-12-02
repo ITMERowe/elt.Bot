@@ -4,6 +4,8 @@ import path from 'path';
 import readline from 'readline';
 import { ChildProcess, execFile, spawn } from 'child_process';
 import { configuredContent, copyLibrary, inspectTarget, isAvailable, markLibrary, saveContentDir } from './hub/libraryLocation';
+import { pickFolder } from './hub/folderPicker';
+import { migrateSidecars } from './hub/sidecar';
 import { previewOf } from './hub/videoPreview';
 import { videoThumbnail } from './hub/videoThumb';
 import { createReadStream, createWriteStream } from 'fs';
@@ -44,6 +46,7 @@ const PUBLISHED_FILE = path.resolve(process.cwd(), 'data', 'published.json');
 // the library's folder: Content, or the one chosen in Settings. It changes when the library is moved.
 let CONTENT_DIR = configuredContent();
 let POSTS_DIR = path.join(CONTENT_DIR, 'posts'); // posts and products are siblings: posts/, products/
+if (isAvailable(CONTENT_DIR)) migrateSidecars(CONTENT_DIR); // the library holds only pictures and videos: details live in data/library-data
 let move: { state: 'idle' | 'copying' | 'done' | 'error'; message: string } = { state: 'idle', message: '' };
 const libraryState = () => ({ dir: CONTENT_DIR, available: isAvailable(CONTENT_DIR), move });
 // With the drive missing nothing may write there: a backup would build a second library out of the platforms' copies.
@@ -55,12 +58,10 @@ function backupNow(): void {
 function useLibrary(dir: string): void {
   saveContentDir(dir);
   CONTENT_DIR = path.resolve(dir);
+  migrateSidecars(CONTENT_DIR);
   POSTS_DIR = path.join(CONTENT_DIR, 'posts');
   refreshHousekeepingNow();
 }
-// Asks Windows for a folder. The window opens on this computer, over the browser.
-const PICK_FOLDER = "Add-Type -AssemblyName System.Windows.Forms; $dialog = New-Object System.Windows.Forms.FolderBrowserDialog; $dialog.Description = 'Choose a folder for your ELT Bot library'; $owner = New-Object System.Windows.Forms.Form -Property @{ TopMost = $true }; if ($dialog.ShowDialog($owner) -eq 'OK') { [Console]::OutputEncoding = [System.Text.Encoding]::UTF8; $dialog.SelectedPath }";
-const pickFolder = (): Promise<string> => new Promise((resolve, reject) => execFile('powershell.exe', ['-NoProfile', '-STA', '-Command', PICK_FOLDER], { timeout: 10 * 60_000, windowsHide: true }, (error, stdout) => (error ? reject(new Error('Windows could not show the folder window')) : resolve(stdout.trim()))));
 const openInExplorer = (folder: string): void => { spawn('explorer.exe', [folder], { detached: true, stdio: 'ignore' }).unref(); };
 const THUMB_DIR = path.resolve(process.cwd(), 'data', 'thumbs');
 const MIN_SCHEDULE_LEAD_MS = 5 * 60_000;

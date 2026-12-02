@@ -1,3 +1,4 @@
+import { sidecar } from './sidecar';
 import * as fs from 'fs';
 import { writeFileAtomic } from './atomic';
 import * as path from 'path';
@@ -47,7 +48,7 @@ export function indexBackups(contentDir: string): Map<string, string> {
   const known = new Map<string, string>();
   if (!fs.existsSync(contentDir)) return known;
   for (const entry of fs.readdirSync(contentDir, { withFileTypes: true })) {
-    const metaFile = path.join(contentDir, entry.name, 'meta.json');
+    const metaFile = sidecar(contentDir, entry.name, 'meta.json');
     if (!entry.isDirectory() || !fs.existsSync(metaFile)) continue;
     try {
       const id = yappIdOf(JSON.parse(fs.readFileSync(metaFile, 'utf8')));
@@ -65,7 +66,7 @@ export async function savePost(contentDir: string, known: Map<string, string>, p
   fs.mkdirSync(dir, { recursive: true });
 
   let previous: any = null;
-  try { previous = JSON.parse(fs.readFileSync(path.join(dir, 'meta.json'), 'utf8')); } catch { /* a new post */ }
+  try { previous = JSON.parse(fs.readFileSync(sidecar(dir, 'meta.json'), 'utf8')); } catch { /* a new post */ }
   const listed: string[] = Array.isArray(previous?.files) ? previous.files : [];
 
   const files: string[] = [];
@@ -91,7 +92,7 @@ export async function savePost(contentDir: string, known: Map<string, string>, p
   const audience = `${meta.type}, ${meta.visibility}${meta.tiers.length ? ` (${meta.tiers.join(', ')})` : ''}${meta.price ? `, Rp${meta.price}` : ''}`;
   const postText = `# ${meta.title}\n\n${audience}\n\n${decodeText(post.content).trim()}\n`;
   const write = (file: string, text: string): boolean => {
-    const target = path.join(dir, file);
+    const target = sidecar(dir, file);
     if (fs.existsSync(target) && fs.readFileSync(target, 'utf8') === text) return false;
     writeFileAtomic(target, text);
     return true;
@@ -110,7 +111,7 @@ export function markRemoved(postsDir: string, known: Map<string, string>, seen: 
   if (!seen.size || missing.length > known.size / 2) return { marked: 0, missing: 0 };
   let marked = 0;
   for (const [, dir] of missing) {
-    const file = path.join(postsDir, dir, 'meta.json');
+    const file = sidecar(postsDir, dir, 'meta.json');
     try {
       const meta = JSON.parse(fs.readFileSync(file, 'utf8'));
       if (meta.removedFromYapp) continue;

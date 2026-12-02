@@ -1,3 +1,4 @@
+import { sidecar, useSidecarRoot } from './sidecar';
 import * as assert from 'assert';
 import * as fs from 'fs';
 import * as path from 'path';
@@ -43,6 +44,7 @@ assert.strictEqual(decodeText(null), '');
 
 // Incremental backup: what is already saved is skipped, changed details are refreshed, missing media is retried.
 import * as os from 'os';
+useSidecarRoot(require('fs').mkdtempSync(require('path').join(require('os').tmpdir(), 'elt-sidecar-')));
 import { indexBackups, markRemoved, savePost } from './backup';
 
 (async () => {
@@ -56,7 +58,7 @@ import { indexBackups, markRemoved, savePost } from './backup';
   assert.deepStrictEqual(await savePost(dir, known, post(0), 'published', download), { result: 'added', failed: 0 });
   assert.strictEqual(downloads.length, 2);
   const folder = fs.readdirSync(dir)[0];
-  assert.deepStrictEqual(JSON.parse(fs.readFileSync(path.join(dir, folder, 'meta.json'), 'utf8')).files, ['media-1.jpg', 'media-2.mp4']);
+  assert.deepStrictEqual(JSON.parse(fs.readFileSync(sidecar(dir, folder, 'meta.json'), 'utf8')).files, ['media-1.jpg', 'media-2.mp4']);
 
   // a new run finds the folder by the post id and downloads nothing
   const again = indexBackups(dir);
@@ -66,12 +68,12 @@ import { indexBackups, markRemoved, savePost } from './backup';
 
   // new sales refresh meta.json, still no download
   assert.strictEqual((await savePost(dir, again, post(5), 'published', download)).result, 'updated');
-  assert.strictEqual(JSON.parse(fs.readFileSync(path.join(dir, folder, 'meta.json'), 'utf8')).sales, 5);
+  assert.strictEqual(JSON.parse(fs.readFileSync(sidecar(dir, folder, 'meta.json'), 'utf8')).sales, 5);
   assert.strictEqual(downloads.length, 2);
   assert.strictEqual(fs.readdirSync(dir).length, 1); // never a second folder for the same post
 
   // what only this app knows survives a rewrite: other platforms' records and the turbo.cr links
-  const metaFile = path.join(dir, folder, 'meta.json');
+  const metaFile = sidecar(dir, folder, 'meta.json');
   const own = JSON.parse(fs.readFileSync(metaFile, 'utf8'));
   own.turbo = { 'media-2.mp4': 'https://turbo.cr/embed/x' }; own.platforms.patreon = { id: '9' };
   fs.writeFileSync(metaFile, JSON.stringify(own));
@@ -87,7 +89,7 @@ import { indexBackups, markRemoved, savePost } from './backup';
   fs.rmSync(path.join(dir, folder, 'media-1.jpg'));
   failNext = true;
   assert.deepStrictEqual(await savePost(dir, again, post(5), 'published', download), { result: 'updated', failed: 1 });
-  assert.deepStrictEqual(JSON.parse(fs.readFileSync(path.join(dir, folder, 'meta.json'), 'utf8')).files, ['media-2.mp4']);
+  assert.deepStrictEqual(JSON.parse(fs.readFileSync(sidecar(dir, folder, 'meta.json'), 'utf8')).files, ['media-2.mp4']);
 
   // a better copy saved under another extension is never joined or replaced by Yapp's
   const postFolder = path.join(dir, folder);
@@ -97,17 +99,17 @@ import { indexBackups, markRemoved, savePost } from './backup';
   await savePost(dir, again, post(5), 'published', download);
   assert.strictEqual(downloads.length, sofar);
   assert.ok(!fs.existsSync(path.join(postFolder, 'media-1.jpg')));
-  assert.deepStrictEqual(JSON.parse(fs.readFileSync(path.join(postFolder, 'meta.json'), 'utf8')).files, ['media-1.jpeg', 'media-2.mp4']);
+  assert.deepStrictEqual(JSON.parse(fs.readFileSync(sidecar(postFolder, 'meta.json'), 'utf8')).files, ['media-1.jpeg', 'media-2.mp4']);
   // a saved file Yapp stops offering stays listed
   await savePost(dir, again, { ...post(5), assets: [post(5).assets[0]] }, 'published', download);
-  assert.deepStrictEqual(JSON.parse(fs.readFileSync(path.join(postFolder, 'meta.json'), 'utf8')).files, ['media-1.jpeg', 'media-2.mp4']);
+  assert.deepStrictEqual(JSON.parse(fs.readFileSync(sidecar(postFolder, 'meta.json'), 'utf8')).files, ['media-1.jpeg', 'media-2.mp4']);
 
   // posts deleted on Yapp are marked, never deleted, and the mark goes if the post comes back
   const removedRoot = fs.mkdtempSync(path.join(os.tmpdir(), 'elt-removed-'));
   const folders: Record<string, string> = { a: '2026-11-01-a', b: '2026-11-02-b', c: '2026-11-03-c', d: '2026-11-04-d' };
-  for (const [id, name] of Object.entries(folders)) { fs.mkdirSync(path.join(removedRoot, name)); fs.writeFileSync(path.join(removedRoot, name, 'meta.json'), JSON.stringify({ id })); }
+  for (const [id, name] of Object.entries(folders)) { fs.mkdirSync(path.join(removedRoot, name)); fs.writeFileSync(sidecar(removedRoot, name, 'meta.json'), JSON.stringify({ id })); }
   const savedIds = new Map(Object.entries(folders));
-  const metaOf = (id: string) => JSON.parse(fs.readFileSync(path.join(removedRoot, folders[id], 'meta.json'), 'utf8'));
+  const metaOf = (id: string) => JSON.parse(fs.readFileSync(sidecar(removedRoot, folders[id], 'meta.json'), 'utf8'));
   const at = new Date('2026-11-21T10:00:00Z');
   assert.deepStrictEqual(markRemoved(removedRoot, savedIds, new Set(['a', 'b', 'c']), at), { marked: 1, missing: 1 }); // d is gone from Yapp
   assert.strictEqual(metaOf('d').removedFromYapp, '2026-11-21T10:00:00.000Z');

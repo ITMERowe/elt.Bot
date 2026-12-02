@@ -8,7 +8,6 @@ import { configuredContent, copyLibrary, DEFAULT_CONTENT, inspectTarget, isAvail
   const root = fs.mkdtempSync(path.join(os.tmpdir(), 'elt-location-'));
   const from = path.join(root, 'old'), to = path.join(root, 'new place');
   fs.mkdirSync(path.join(from, 'posts', 'a'), { recursive: true });
-  fs.writeFileSync(path.join(from, 'posts', 'a', 'meta.json'), '{"id":"a"}');
   fs.writeFileSync(path.join(from, 'posts', 'a', 'media-1.jpg'), 'picture');
 
   const settings = path.join(root, 'settings.json');
@@ -24,8 +23,8 @@ import { configuredContent, copyLibrary, DEFAULT_CONTENT, inspectTarget, isAvail
   for (const bad of ['relative/path', from, path.join(from, 'inside'), root, path.parse(root).root]) assert.throws(() => inspectTarget(from, bad), Error, bad);
 
   const seen: number[] = [];
-  assert.strictEqual(await copyLibrary(from, to, done => seen.push(done)), 2);
-  assert.deepStrictEqual(seen, [1, 2]);
+  assert.strictEqual(await copyLibrary(from, to, done => seen.push(done)), 1);
+  assert.deepStrictEqual(seen, [1]);
   assert.strictEqual(fs.readFileSync(path.join(to, 'posts', 'a', 'media-1.jpg'), 'utf8'), 'picture');
   assert.ok(fs.existsSync(path.join(from, 'posts', 'a', 'media-1.jpg'))); // the old one stays
   assert.ok(isAvailable(to) && fs.existsSync(path.join(to, MARKER)) && !fs.existsSync(path.join(to, '.elt-copying')));

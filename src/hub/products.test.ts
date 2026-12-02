@@ -1,8 +1,10 @@
+import { sidecar, useSidecarRoot } from './sidecar';
 import * as assert from 'assert';
 import * as fs from 'fs';
 import * as os from 'os';
 import * as path from 'path';
 import { gankRecordOf, keepSaved, indexProducts, listProducts, matchProducts, productEntries, productFolder, productMarkdown, productMeta, saveGankProduct, saveGankProducts, saveProduct } from './products';
+useSidecarRoot(require('fs').mkdtempSync(require('path').join(require('os').tmpdir(), 'elt-sidecar-')));
 import type { GankProduct } from './gank';
 
 // Shaped like Yapp's product detail (the Blanc product of this account, trimmed).
@@ -37,7 +39,7 @@ assert.ok(!JSON.stringify(meta).includes('secret@example.com')); // buyer detail
   assert.strictEqual(downloads.length, 1); // the thumbnail
   const folder = fs.readdirSync(dir)[0];
   assert.ok(fs.existsSync(path.join(dir, folder, 'thumbnail.jpeg')));
-  assert.ok(fs.readFileSync(path.join(dir, folder, 'product.md'), 'utf8').includes('https://drive.google.com/drive/folders/abc'));
+  assert.ok(fs.readFileSync(sidecar(dir, folder, 'product.md'), 'utf8').includes('https://drive.google.com/drive/folders/abc'));
 
   const again = indexProducts(dir);
   assert.deepStrictEqual(await saveProduct(dir, again, detail(13), download), { result: 'skipped', failed: 0 });
@@ -56,10 +58,10 @@ assert.ok(!JSON.stringify(meta).includes('secret@example.com')); // buyer detail
   const gankFolder = fs.readdirSync(gankDir)[0];
   assert.strictEqual(gankFolder, '2026-01-06 [Spicy] Sexy Teacher'); // the listing's date, then the title
   assert.ok(fs.existsSync(path.join(gankDir, gankFolder, 'thumbnail.jpg')), 'a picture address without an extension is saved as .jpg');
-  const saved = JSON.parse(fs.readFileSync(path.join(gankDir, gankFolder, 'meta.json'), 'utf8'));
+  const saved = JSON.parse(fs.readFileSync(sidecar(gankDir, gankFolder, 'meta.json'), 'utf8'));
   assert.deepStrictEqual([saved.platform, saved.currency, saved.status, saved.sales, saved.revenue, saved.thumbnail], ['gank', 'USD', 'active', 4, 84, 'thumbnail.jpg']);
   assert.deepStrictEqual(saved.links, [{ label: 'Sexy Teacher', url: 'https://drive.google.com/drive/folders/zzz' }]);
-  const text = fs.readFileSync(path.join(gankDir, gankFolder, 'product.md'), 'utf8');
+  const text = fs.readFileSync(sidecar(gankDir, gankFolder, 'product.md'), 'utf8');
   assert.ok(text.includes('active, $21.00, 4 sales, $84.00 revenue') && text.includes('https://ganknow.com/services/84795-karamelt-spicy-sexy-teacher') && text.includes('- Sexy Teacher: https://drive.google.com/drive/folders/zzz') && text.includes('Tags: 🌶️'));
   const gankAgain = indexProducts(gankDir);
   assert.deepStrictEqual(await saveGankProduct(gankDir, gankAgain, product(4), gankDownload), { result: 'skipped', failed: 0 });
@@ -68,7 +70,7 @@ assert.ok(!JSON.stringify(meta).includes('secret@example.com')); // buyer detail
   assert.strictEqual(fs.readdirSync(gankDir).length, 1);
   assert.deepStrictEqual((await saveGankProduct(gankDir, gankAgain, { ...product(5), id: 'removed-1', thumbUrl: '', links: [], listed: false, active: false, slug: '', createdAt: '' }, async () => { throw new Error('offline'); })).result, 'added'); // removed from Gank, no picture, no listing date: the first sale dates it
   assert.ok(fs.readdirSync(gankDir).includes('2026-01-23 [Spicy] Sexy Teacher'));
-  assert.strictEqual(JSON.parse(fs.readFileSync(path.join(gankDir, '2026-01-23 [Spicy] Sexy Teacher', 'meta.json'), 'utf8')).status, 'removed');
+  assert.strictEqual(JSON.parse(fs.readFileSync(sidecar(gankDir, '2026-01-23 [Spicy] Sexy Teacher', 'meta.json'), 'utf8')).status, 'removed');
   assert.deepStrictEqual((await saveGankProduct(gankDir, gankAgain, { ...product(5), id: 'offline-2', title: 'No picture today' }, async () => { throw new Error('offline'); })).failed, 1); // a picture that will not download is counted, the product is still saved
   assert.deepStrictEqual(listProducts(gankDir).filter(item => item.platform === 'gank').length, 3);
   assert.strictEqual(listProducts(dir)[0].platform, 'yapp'); // a Yapp product has no platform field and reads as Yapp
@@ -118,7 +120,7 @@ assert.ok(!JSON.stringify(meta).includes('secret@example.com')); // buyer detail
   const mergeKnown = indexProducts(mergeDir);
   await saveProduct(mergeDir, mergeKnown, { ...detail(2), uuid: 'f727985a-0000-0000-0000-000000000001', title: 'Hanging Flowers' }, download);
   const yappFolder = fs.readdirSync(mergeDir)[0];
-  const yappBefore = JSON.parse(fs.readFileSync(path.join(mergeDir, yappFolder, 'meta.json'), 'utf8'));
+  const yappBefore = JSON.parse(fs.readFileSync(sidecar(mergeDir, yappFolder, 'meta.json'), 'utf8'));
   assert.strictEqual(yappBefore.platforms, undefined);
   const sample = (id: string, title: string, sales: number): GankProduct => ({ id, title, slug: 'slug-' + id, price: 21, active: true, listed: true, thumbUrl: 'https://img.example/p/abc=s220', createdAt: '2026-05-14T00:00:00Z', updatedAt: '', description: 'Gank text', tags: [], links: [{ label: 'Pack', url: 'https://drive.google.com/drive/folders/q' }], sales, revenue: sales * 21, firstSaleAt: '', lastSaleAt: '' });
   // an earlier run saved the Gank product on its own
@@ -126,19 +128,19 @@ assert.ok(!JSON.stringify(meta).includes('secret@example.com')); // buyer detail
   assert.strictEqual(fs.readdirSync(mergeDir).length, 2);
   const tally = await saveGankProducts(mergeDir, [sample('own-1', 'Hanging Flowers', 3), sample('solo-1', 'Only on Gank', 0)], download);
   assert.deepStrictEqual(tally, { matched: 1, added: 1, updated: 1, skipped: 0, failed: 0 });
-  const merged = JSON.parse(fs.readFileSync(path.join(mergeDir, yappFolder, 'meta.json'), 'utf8'));
+  const merged = JSON.parse(fs.readFileSync(sidecar(mergeDir, yappFolder, 'meta.json'), 'utf8'));
   assert.deepStrictEqual([merged.platforms.gank.id, merged.platforms.gank.sales, merged.platforms.gank.revenue, merged.platforms.gank.status], ['own-1', 3, 63, 'active']);
   assert.strictEqual(merged.sales, yappBefore.sales); // the Yapp side is as it was
-  const mergedText = fs.readFileSync(path.join(mergeDir, yappFolder, 'product.md'), 'utf8');
+  const mergedText = fs.readFileSync(sidecar(mergeDir, yappFolder, 'product.md'), 'utf8');
   assert.ok(mergedText.includes('## Gank') && mergedText.includes('active, $21.00, 3 sales, $63.00 revenue') && mergedText.includes('Rp') && mergedText.includes('- Pack: https://drive.google.com/drive/folders/q'));
   assert.strictEqual(fs.readdirSync(mergeDir).length, 2); // the Yapp folder and the one only on Gank: the product that matched has no folder of its own any more
   assert.strictEqual(fs.readdirSync(path.join(path.dirname(mergeDir), 'merged')).length, 1); // its own copy was moved aside to merged/, not deleted
   assert.deepStrictEqual(await saveGankProducts(mergeDir, [sample('own-1', 'Hanging Flowers', 3), sample('solo-1', 'Only on Gank', 0)], download), { matched: 1, added: 0, updated: 0, skipped: 2, failed: 0 }); // a second run changes nothing
   // refreshing the Yapp side keeps the Gank record
   await saveProduct(mergeDir, indexProducts(mergeDir), { ...detail(5), uuid: 'f727985a-0000-0000-0000-000000000001', title: 'Hanging Flowers' }, download);
-  const refreshed = JSON.parse(fs.readFileSync(path.join(mergeDir, yappFolder, 'meta.json'), 'utf8'));
+  const refreshed = JSON.parse(fs.readFileSync(sidecar(mergeDir, yappFolder, 'meta.json'), 'utf8'));
   assert.deepStrictEqual([refreshed.sales, refreshed.platforms.gank.sales], [5, 3]);
-  assert.ok(fs.readFileSync(path.join(mergeDir, yappFolder, 'product.md'), 'utf8').includes('## Gank'));
+  assert.ok(fs.readFileSync(sidecar(mergeDir, yappFolder, 'product.md'), 'utf8').includes('## Gank'));
   assert.ok(!productMarkdown({ ...refreshed, platforms: undefined }).includes('## Gank'));
   fs.rmSync(path.dirname(mergeDir), { recursive: true, force: true });
 

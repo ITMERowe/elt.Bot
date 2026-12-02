@@ -1,3 +1,4 @@
+import { sidecar } from '../hub/sidecar';
 import { contentDir } from '../hub/libraryLocation';
 import * as fs from 'fs';
 import * as path from 'path';
@@ -81,7 +82,7 @@ async function main(): Promise<void> {
   const doneFile = path.resolve(`data/backfill-${target}.json`);
   const done: Record<string, string> = fs.existsSync(doneFile) ? JSON.parse(fs.readFileSync(doneFile, 'utf8')) : {};
   const posts = fs.readdirSync(postsDir).flatMap(dir => {
-    try { const meta = JSON.parse(fs.readFileSync(path.join(postsDir, dir, 'meta.json'), 'utf8')); return needsBackfill(target, meta) && !done[meta.id] ? [{ dir, meta }] : []; } catch { return []; }
+    try { const meta = JSON.parse(fs.readFileSync(sidecar(postsDir, dir, 'meta.json'), 'utf8')); return needsBackfill(target, meta) && !done[meta.id] ? [{ dir, meta }] : []; } catch { return []; }
   }).sort((a, b) => postedOn(a.meta).localeCompare(postedOn(b.meta)));
   console.log(`${posts.length} saved posts are only on ${target === 'yapp' ? 'Gank' : 'Yapp'}${live ? '' : ' (dry run: nothing is posted, add --live to post)'}`);
 

@@ -1,3 +1,4 @@
+import { sidecar } from '../hub/sidecar';
 import { contentDir } from '../hub/libraryLocation';
 import * as fs from 'fs';
 import * as path from 'path';
@@ -20,7 +21,7 @@ async function main() {
   const gankMedia = new Map((await fetchGankPosts()).map(normalizeGankPost).map(post => [post.id, post.media.filter(item => item.type === 'image').map(item => item.url)]));
   let upgraded = 0, kept = 0, skipped = 0;
   for (const dir of fs.readdirSync(POSTS)) {
-    const metaFile = path.join(POSTS, dir, 'meta.json');
+    const metaFile = sidecar(POSTS, dir, 'meta.json');
     if (!fs.existsSync(metaFile)) continue;
     const meta = JSON.parse(fs.readFileSync(metaFile, 'utf8'));
     const files: string[] = Array.isArray(meta.files) ? meta.files : [];

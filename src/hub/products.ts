@@ -1,3 +1,4 @@
+import { moveSidecar, sidecar } from './sidecar';
 import * as fs from 'fs';
 import { writeFileAtomic } from './atomic';
 import * as path from 'path';
@@ -79,14 +80,14 @@ export function indexProducts(productsDir: string): Map<string, string> {
   const known = new Map<string, string>();
   if (!fs.existsSync(productsDir)) return known;
   for (const entry of fs.readdirSync(productsDir, { withFileTypes: true })) {
-    const metaFile = path.join(productsDir, entry.name, 'meta.json');
+    const metaFile = sidecar(productsDir, entry.name, 'meta.json');
     if (!entry.isDirectory() || !fs.existsSync(metaFile)) continue;
     try { const id = JSON.parse(fs.readFileSync(metaFile, 'utf8')).id; if (id) known.set(id, entry.name); } catch { /* unreadable: treated as not saved */ }
   }
   return known;
 }
 
-const readMeta = (dir: string): any => { try { return JSON.parse(fs.readFileSync(path.join(dir, 'meta.json'), 'utf8')); } catch { return null; } };
+const readMeta = (dir: string): any => { try { return JSON.parse(fs.readFileSync(sidecar(dir, 'meta.json'), 'utf8')); } catch { return null; } };
 
 // Gank gives a delisted product no description, links, tags or dates, and a failed read of one product's links gives none.
 // A blank never replaces what is saved.
@@ -102,7 +103,7 @@ export function keepSaved(next: GankRecord, saved: GankRecord | undefined): Gank
 
 // Writes a file in a product folder, unless it already holds exactly this text.
 function writeIfChanged(dir: string, file: string, text: string): boolean {
-  const target = path.join(dir, file);
+  const target = sidecar(dir, file);
   if (fs.existsSync(target) && fs.readFileSync(target, 'utf8') === text) return false;
   writeFileAtomic(target, text);
   return true;
@@ -234,7 +235,7 @@ export async function saveGankProducts(productsDir: string, products: GankProduc
   fs.mkdirSync(productsDir, { recursive: true });
   const folders = new Map<string, { dir: string; meta: any }>();
   for (const entry of fs.readdirSync(productsDir, { withFileTypes: true })) {
-    try { const meta = JSON.parse(fs.readFileSync(path.join(productsDir, entry.name, 'meta.json'), 'utf8')); if (entry.isDirectory() && meta.id) folders.set(meta.id, { dir: entry.name, meta }); } catch { /* not a product folder */ }
+    try { const meta = JSON.parse(fs.readFileSync(sidecar(productsDir, entry.name, 'meta.json'), 'utf8')); if (entry.isDirectory() && meta.id) folders.set(meta.id, { dir: entry.name, meta }); } catch { /* not a product folder */ }
   }
   const yapp = [...folders.values()].filter(folder => folder.meta.platform !== 'gank');
   const twins = matchProducts(yapp.map(folder => ({ id: folder.meta.id, title: folder.meta.title })), products);
@@ -255,7 +256,7 @@ export async function saveGankProducts(productsDir: string, products: GankProduc
     if (own && own.meta.platform === 'gank') {
       const aside = path.join(path.dirname(productsDir), 'merged');
       fs.mkdirSync(aside, { recursive: true });
-      if (!fs.existsSync(path.join(aside, own.dir))) fs.renameSync(path.join(productsDir, own.dir), path.join(aside, own.dir));
+      if (!fs.existsSync(path.join(aside, own.dir))) { fs.renameSync(path.join(productsDir, own.dir), path.join(aside, own.dir)); moveSidecar(path.join(productsDir, own.dir), path.join(aside, own.dir)); }
     }
   }
   return tally;
@@ -267,7 +268,7 @@ export function listProducts(productsDir: string): ProductItem[] {
   const items: ProductItem[] = [];
   if (!fs.existsSync(productsDir)) return items;
   for (const entry of fs.readdirSync(productsDir, { withFileTypes: true })) {
-    const metaFile = path.join(productsDir, entry.name, 'meta.json');
+    const metaFile = sidecar(productsDir, entry.name, 'meta.json');
     if (!entry.isDirectory() || !fs.existsSync(metaFile)) continue;
     try {
       const meta = JSON.parse(fs.readFileSync(metaFile, 'utf8'));

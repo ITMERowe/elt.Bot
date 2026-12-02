@@ -1,8 +1,10 @@
+import { sidecar, useSidecarRoot } from './sidecar';
 import * as assert from 'assert';
 import * as fs from 'fs';
 import * as os from 'os';
 import * as path from 'path';
 import { humanFolder, humanTitle, uniqueName } from './folderNames';
+useSidecarRoot(require('fs').mkdtempSync(require('path').join(require('os').tmpdir(), 'elt-sidecar-')));
 import { planHumanRenames } from './library';
 
 // readable names: emoji and characters Windows refuses are dropped, the first letter is a capital, a long title ends on a whole word
@@ -18,7 +20,7 @@ assert.strictEqual(uniqueName('2026-01-01 Hi', new Set(['2026-01-01 hi', '2026-0
 
 // the plan: folders without a readable name are renamed, ones that already have it (or its (2)) are left, equal names stay apart
 const root = fs.mkdtempSync(path.join(os.tmpdir(), 'folder-names-'));
-const make = (name: string, meta: object) => { fs.mkdirSync(path.join(root, name)); fs.writeFileSync(path.join(root, name, 'meta.json'), JSON.stringify(meta)); };
+const make = (name: string, meta: object) => { fs.mkdirSync(path.join(root, name)); fs.writeFileSync(sidecar(root, name, 'meta.json'), JSON.stringify(meta)); };
 make('2026-01-01-old-style-a1b2c3d4', { createdAt: '2026-01-01T00:00:00Z', title: 'Old style' });
 make('2026-01-02 Already right', { createdAt: '2026-01-02T00:00:00Z', title: 'Already right' });
 make('2026-01-03-twin-aaaa', { createdAt: '2026-01-03T00:00:00Z', title: 'Twin' });

@@ -1,3 +1,4 @@
+import { moveSidecar, sidecar } from './sidecar';
 import * as fs from 'fs';
 import { writeFileAtomic } from './atomic';
 import * as path from 'path';
@@ -42,14 +43,14 @@ export async function backupGank(postsDir: string, deps: GankBackupDeps, progres
   const metas = new Map<string, any>();
   for (const entry of fs.readdirSync(postsDir, { withFileTypes: true })) {
     if (!entry.isDirectory()) continue;
-    const meta = readJson(path.join(postsDir, entry.name, 'meta.json'));
+    const meta = readJson(sidecar(postsDir, entry.name, 'meta.json'));
     if (meta?.id) metas.set(entry.name, meta);
   }
   const knownGank = new Map<string, string>(); // gank post id -> folder
   for (const [dir, meta] of metas) { const id = gankIdOf(meta); if (id) knownGank.set(id, dir); }
 
   const writeMeta = (dir: string, meta: any): boolean => {
-    const file = path.join(postsDir, dir, 'meta.json');
+    const file = sidecar(postsDir, dir, 'meta.json');
     const text = JSON.stringify(meta, null, 2);
     if (fs.existsSync(file) && fs.readFileSync(file, 'utf8') === text) return false;
     writeFileAtomic(file, text);
@@ -112,7 +113,7 @@ export async function backupGank(postsDir: string, deps: GankBackupDeps, progres
   const moveAside = (dir: string): void => {
     const aside = path.join(path.dirname(postsDir), 'merged');
     fs.mkdirSync(aside, { recursive: true });
-    if (!fs.existsSync(path.join(aside, dir))) fs.renameSync(path.join(postsDir, dir), path.join(aside, dir));
+    if (!fs.existsSync(path.join(aside, dir))) { fs.renameSync(path.join(postsDir, dir), path.join(aside, dir)); moveSidecar(path.join(postsDir, dir), path.join(aside, dir)); }
   };
 
   // posts already saved from Gank: refresh the record, fetch files that are missing
@@ -180,7 +181,7 @@ export async function backupGank(postsDir: string, deps: GankBackupDeps, progres
     const files = await fetchFiles(dir, post, 'media');
     const meta: any = { id: post.id, title, type: post.publishAt && new Date(post.publishAt) > now ? 'scheduled' : 'published', visibility: post.audience, tiers: post.tiers, price: post.price, currency: 'USD', createdAt: post.createdAt, scheduledAt: post.publishAt, pinned: post.pinned, sales: null, revenue: null, files, platforms: { gank: gankRecord(post, null) } };
     if (candidates) meta.needsReview = { reason: 'could be one of these saved posts', candidates };
-    writeFileAtomic(path.join(postsDir, dir, 'post.md'), `# ${title}\n\n${audience(post)}\n\n${post.content}\n`);
+    writeFileAtomic(sidecar(postsDir, dir, 'post.md'), `# ${title}\n\n${audience(post)}\n\n${post.content}\n`);
     writeMeta(dir, meta);
     progress[candidates ? 'review' : 'added']++;
     progress.done++;

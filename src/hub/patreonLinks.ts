@@ -1,3 +1,4 @@
+import { sidecar } from './sidecar';
 import * as fs from 'fs';
 import * as path from 'path';
 import { writeFileAtomic } from './atomic';
@@ -18,7 +19,7 @@ function linkFolder(folder: string, wanted: (meta: any) => string | undefined): 
   if (!fs.existsSync(folder)) return 0;
   let changed = 0;
   for (const entry of fs.readdirSync(folder, { withFileTypes: true })) {
-    const file = path.join(folder, entry.name, 'meta.json');
+    const file = sidecar(folder, entry.name, 'meta.json');
     if (!entry.isDirectory() || !fs.existsSync(file)) continue;
     try {
       const meta = JSON.parse(fs.readFileSync(file, 'utf8'));

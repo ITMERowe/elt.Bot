@@ -1,5 +1,6 @@
 import * as crypto from 'crypto';
 import * as fs from 'fs';
+import { migrateSidecars } from './sidecar';
 import * as path from 'path';
 import { writeFileAtomic } from './atomic';
 
@@ -28,6 +29,7 @@ export const isAvailable = (dir: string): boolean => samePath(dir, DEFAULT_CONTE
 export function contentDir(): string {
   const dir = configuredContent();
   if (!isAvailable(dir)) throw new Error(`The library folder ${dir} is not there. Plug its drive in, or choose the folder again in Settings.`);
+  migrateSidecars(dir); // details files still in the library move to the app's data folder
   return dir;
 }
 
@@ -38,7 +40,7 @@ export function saveContentDir(dir: string, settingsFile = SETTINGS_FILE): void 
 }
 
 const holdsPosts = (dir: string): boolean => {
-  try { return fs.readdirSync(path.join(dir, 'posts')).some(name => fs.existsSync(path.join(dir, 'posts', name, 'meta.json'))); } catch { return false; }
+  try { return fs.readdirSync(path.join(dir, 'posts'), { withFileTypes: true }).some(entry => entry.isDirectory()); } catch { return false; }
 };
 
 // What choosing `target` would do: copy the library into an empty folder, or use a library that is already there.

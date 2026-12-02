@@ -1,3 +1,4 @@
+import { sidecar } from '../hub/sidecar';
 import { contentDir } from '../hub/libraryLocation';
 import * as fs from 'fs';
 import * as path from 'path';
@@ -22,7 +23,7 @@ const done: Record<string, string> = JSON.parse(fs.readFileSync(path.resolve('da
   let changed = 0;
   for (const dir of fs.readdirSync(POSTS)) {
     if (only && dir !== only) continue;
-    let meta: any; try { meta = JSON.parse(fs.readFileSync(path.join(POSTS, dir, 'meta.json'), 'utf8')); } catch { continue; }
+    let meta: any; try { meta = JSON.parse(fs.readFileSync(sidecar(POSTS, dir, 'meta.json'), 'utf8')); } catch { continue; }
     const patreonId = done[meta.id];
     const saved = readPost(POSTS, dir);
     if (!patreonId || !saved?.files.some(file => !PATREON_IMAGE.test(file)) || fixed.includes(patreonId)) continue; // not a posted video post, or done
