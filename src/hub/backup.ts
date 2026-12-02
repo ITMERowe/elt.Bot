@@ -12,6 +12,7 @@ import { freshFolder, humanFolder } from './folderNames';
 import { fetchGankPosts, fetchGankProducts, gankFileSize, hasGankSession } from './gank';
 import { backupGank, GankBackupProgress } from './gankBackup';
 import { yappIdOf, yappRecord } from './merge';
+import { savedFile } from './library';
 
 // Backs up every Yapp post into Content/<date>-<title>-<id8>/ (post.md, meta.json, media-N.ext) using the saved Yapp
 // session. It keeps track of what is already saved: a post whose folder exists (found by the id in meta.json) only has
@@ -63,6 +64,10 @@ export async function savePost(contentDir: string, known: Map<string, string>, p
   const dir = path.join(contentDir, existing ?? freshFolder(contentDir, meta.createdAt, meta.title));
   fs.mkdirSync(dir, { recursive: true });
 
+  let previous: any = null;
+  try { previous = JSON.parse(fs.readFileSync(path.join(dir, 'meta.json'), 'utf8')); } catch { /* a new post */ }
+  const listed: string[] = Array.isArray(previous?.files) ? previous.files : [];
+
   const files: string[] = [];
   let downloaded = 0;
   let failed = 0;
@@ -70,14 +75,17 @@ export async function savePost(contentDir: string, known: Map<string, string>, p
   for (const [i, asset] of assets.entries()) {
     const name = `media-${i + 1}${extensionOf(asset.url)}`;
     const dest = path.join(dir, name);
-    if (fs.existsSync(dest) && fs.statSync(dest).size > 0) { files.push(name); continue; } // already saved
+    const saved = savedFile(dir, name, listed);
+    if (saved) { files.push(saved); continue; } // never fetched again: Yapp's copy can be worse than ours
     try { await download(asset.url, dest); files.push(name); downloaded++; } catch { failed++; } // a failed file is retried next run
   }
-  meta.files = files;
+  // a saved file Yapp no longer offers stays in the list: the library never loses what it has
+  const stem = (name: string) => name.replace(/\.[^.]+$/, '');
+  const numbers = new Set(assets.map((_, i) => `media-${i + 1}`));
+  meta.files = [...files, ...listed.filter(name => !numbers.has(stem(name)) && fs.existsSync(path.join(dir, name)))];
   // the post's other platforms (Gank) keep their records; the Yapp record is refreshed from this post
-  let previous: any = null;
-  try { previous = JSON.parse(fs.readFileSync(path.join(dir, 'meta.json'), 'utf8')); } catch { /* a new post */ }
   meta.platforms = { ...(previous?.platforms ?? {}), yapp: yappRecord(meta) };
+  if (previous?.turbo) meta.turbo = previous.turbo; // the videos' turbo.cr links are ours: Yapp has no copy to rebuild them from
 
   const metaText = JSON.stringify(meta, null, 2);
   const audience = `${meta.type}, ${meta.visibility}${meta.tiers.length ? ` (${meta.tiers.join(', ')})` : ''}${meta.price ? `, Rp${meta.price}` : ''}`;
@@ -148,7 +156,7 @@ try { current.lastRun = JSON.parse(fs.readFileSync(STATE_FILE, 'utf8')).lastRun 
 export const getBackupState = (): BackupState => ({ ...current });
 export const stopBackup = (): void => { stopRequested = true; };
 
-export function startBackup(contentDir: string): void {
+export function startBackup(contentDir: string, onFinished?: () => void): void {
   if (current.state === 'running') return;
   if (!hasYappSession() && !hasGankSession()) throw new Error('Connect Yapp or Gank first');
   stopRequested = false;
@@ -159,6 +167,7 @@ export function startBackup(contentDir: string): void {
     // a backup adds files to folders, which moves their modified time to now: put each post's date back (see stampPostDates)
     try { stampPostDates(path.join(contentDir, 'posts')); } catch { /* the dates are only for sorting in Explorer */ }
     try { linkPatreonPosts(contentDir); } catch { /* the Patreon badges are filled in on the next run */ }
+    onFinished?.();
   });
 }
 

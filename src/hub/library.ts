@@ -1,7 +1,8 @@
 import * as fs from 'fs';
 import * as path from 'path';
 import { audienceText, MEDIA_FILE, Visibility } from './outbox';
-import { matchingTitle } from './merge';
+import { matchingTitle, yappIdOf } from './merge';
+import { sameBytes } from './sameBytes';
 import { humanFolder, uniqueName } from './folderNames';
 
 const IMAGE_FILE = /\.(jpe?g|jfif|png|gif|webp|bmp)$/i;
@@ -39,6 +40,15 @@ export interface LibraryItem {
 // Content/ holds posts/ and products/. Post folders sitting directly in Content/ (earlier backups, or the browser
 // script's zips unzipped there) are moved into posts/. A folder only moves if its meta.json has a post id and
 // nothing of that name is already in posts/. Returns how many moved.
+function yappIdsIn(postsDir: string): Set<string> {
+  const ids = new Set<string>();
+  if (!fs.existsSync(postsDir)) return ids;
+  for (const dir of fs.readdirSync(postsDir)) {
+    try { const id = yappIdOf(JSON.parse(fs.readFileSync(path.join(postsDir, dir, 'meta.json'), 'utf8'))); if (id) ids.add(id); } catch { /* not a saved post */ }
+  }
+  return ids;
+}
+
 export function movePostsIntoFolder(contentDir: string): number {
   if (!fs.existsSync(contentDir)) return 0;
   const postsDir = path.join(contentDir, 'posts');
@@ -51,6 +61,9 @@ export function movePostsIntoFolder(contentDir: string): number {
       if (!JSON.parse(fs.readFileSync(metaFile, 'utf8')).id) continue;
       const target = path.join(postsDir, entry.name);
       if (fs.existsSync(target)) continue;
+      // the same Yapp post under another folder name (after a rename) is already there: a second copy would hide or shadow it
+      const id = yappIdOf(JSON.parse(fs.readFileSync(metaFile, 'utf8')));
+      if (id && yappIdsIn(postsDir).has(id)) continue;
       fs.mkdirSync(postsDir, { recursive: true });
       fs.renameSync(path.join(contentDir, entry.name), target);
       moved++;
@@ -98,6 +111,44 @@ export function readPost(contentDir: string, dir: string): { caption: string; fi
   } catch {
     return null;
   }
+}
+
+// A post's file list can name the small copy (media-1.jpeg, ~50 KB) while the full size one sits beside it under the same name
+// (media-1.jpg, ~4 MB; upgradePictures.ts saved it, a later sync put the small name back in meta.json). For each listed picture this
+// returns the largest picture with that name, so Patreon gets the full size. Videos and pictures with no larger sibling stay as listed.
+// The same number does not always mean the same picture: a sibling that is byte for byte the file of another number was saved
+// under the wrong one, so it is not taken.
+const PICTURE = /\.(jpe?g|jfif|png|gif|webp)$/i;
+const VIDEO = /\.(mp4|mov|m4v|mpg|webm)$/i;
+const stemOf = (name: string): string => name.replace(/\.[^.]+$/, '');
+export function fullSizeFiles(folder: string, files: string[]): string[] {
+  let present: string[];
+  try { present = fs.readdirSync(folder).filter(name => PICTURE.test(name)); } catch { return files; } // an unreadable folder: keep the list as it is
+  const size = (name: string) => fs.statSync(path.join(folder, name)).size;
+  return files.map(file => {
+    if (!PICTURE.test(file)) return file;
+    const others = present.filter(name => stemOf(name) !== stemOf(file)).map(name => path.join(folder, name));
+    const siblings = present.filter(name => stemOf(name) === stemOf(file)).sort((a, b) => size(b) - size(a));
+    return siblings.find(name => name === file || !sameBytes(path.join(folder, name), others)) ?? file;
+  });
+}
+
+// The saved file to use instead of downloading `wanted`, or null when it really is missing. A picture or video already saved
+// under that name's number counts whatever its extension, because a platform's copy can be a worse one under another extension
+// and must never replace or sit in the list instead of ours. `listed` is the post's current file list: its choice is the start.
+export function savedFile(folder: string, wanted: string, listed: string[] = []): string | null {
+  let present: string[];
+  try { present = fs.readdirSync(folder); } catch { return null; }
+  const kind = (name: string) => (PICTURE.test(name) || /\.bmp$/i.test(name) ? 'picture' : VIDEO.test(name) ? 'video' : /\.bin$/i.test(name) ? 'unknown' : null);
+  const mine = kind(wanted);
+  const candidates = present.filter(name => {
+    const theirs = kind(name);
+    const same = mine && theirs ? stemOf(name) === stemOf(wanted) && (mine === theirs || mine === 'unknown' || theirs === 'unknown') : name === wanted;
+    try { return same && fs.statSync(path.join(folder, name)).size > 0; } catch { return false; }
+  });
+  if (!candidates.length) return null;
+  const start = listed.find(name => candidates.includes(name)) ?? (candidates.includes(wanted) ? wanted : candidates[0]);
+  return fullSizeFiles(folder, [start])[0];
 }
 
 // The title to show for a saved post: for a post on both platforms, the part Yapp's caption and Gank's title agree on;

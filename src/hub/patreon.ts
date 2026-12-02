@@ -1,6 +1,7 @@
 import * as fs from 'fs';
 import * as path from 'path';
 import { writeFileAtomic } from './atomic';
+import { readRetry } from './readRetry';
 import { Granularity, keysFor } from './range';
 
 // Patreon for the dashboard, read-only: the campaign, its tiers, members and posts, through the public API v2
@@ -31,7 +32,7 @@ export const hasPatreonSession = (): boolean => !!readPatreonSession();
 async function get(route: string, params: Record<string, string>, session: PatreonSession): Promise<any> {
   const url = new URL(API + route);
   for (const [key, value] of Object.entries(params)) url.searchParams.set(key, value);
-  const response = await fetch(url, { headers: { Authorization: `Bearer ${session.accessToken}`, 'User-Agent': USER_AGENT }, signal: AbortSignal.timeout(30_000) });
+  const response = await readRetry(() => fetch(url, { headers: { Authorization: `Bearer ${session.accessToken}`, 'User-Agent': USER_AGENT }, signal: AbortSignal.timeout(30_000) }));
   if (response.status === 401 || response.status === 403) throw new Error("Patreon refused the token. Copy the Creator's Access Token from patreon.com/portal again.");
   if (response.status === 429) throw new Error('Patreon rate limit hit. Wait and try again.');
   if (!response.ok) throw new Error(`Patreon refused the request (${response.status})`);

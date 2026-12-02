@@ -44,13 +44,14 @@ write('post.json', '{"visibility":"ppv","price":25000,"priceUsd":1.505}');
 assert.throws(() => readPackage(dir), /priceUsd must be dollars/);
 assert.deepStrictEqual(pkg.tiers, []);
 
-// A post with its own title: Yapp posts the title alone, Gank and Patreon get the title and the caption; no title keeps the old behaviour
+// A post with its own title: Gank and Patreon get the title and the caption (the caption is optional); Yapp has one text,
+// the title, a blank line and the caption, or the title alone when there is no caption; no title keeps the old behaviour
 assert.strictEqual(pkg.yappCaption, undefined);
 write('post.json', '{"visibility":"public","title":"  Hi there  "}');
 pkg = readPackage(dir);
-assert.deepStrictEqual([pkg.title, pkg.yappCaption, pkg.caption.startsWith('My title')], ['Hi there', 'Hi there', true]);
+assert.deepStrictEqual([pkg.title, pkg.yappCaption, pkg.caption.startsWith('My title')], ['Hi there', 'Hi there\n\nMy title\nsecond line', true]);
 write('caption.txt', '');
-assert.deepStrictEqual([readPackage(dir).title, readPackage(dir).caption], ['Hi there', '']); // an empty caption stays empty
+assert.deepStrictEqual([readPackage(dir).title, readPackage(dir).caption, readPackage(dir).yappCaption], ['Hi there', '', 'Hi there']); // an empty caption stays empty, Yapp gets the title
 write('caption.txt', 'My title\nsecond line\n');
 
 write('post.json', '{"visibility":"public","categories":[" Feet ","PPV","Feet"]}');

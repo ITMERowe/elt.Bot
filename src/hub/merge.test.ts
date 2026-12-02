@@ -1,5 +1,5 @@
 import * as assert from 'assert';
-import { audienceOf, captionMatches, decodeHtml, gankIdOf, LocalPost, matchingTitle, missingSizes, normalizeGankPost, planMatches, sameSizes, textKey, yappIdOf, GankPost } from './merge';
+import { audienceOf, captionMatches, decodeHtml, fullSizeUrl, gankIdOf, LocalPost, matchingTitle, missingSizes, normalizeGankPost, planMatches, sameSizes, textKey, yappIdOf, GankPost } from './merge';
 
 // ids of saved posts: one saved before platforms existed is a Yapp post
 assert.strictEqual(yappIdOf({ id: 'y1' }), 'y1');
@@ -26,6 +26,11 @@ assert.strictEqual(gank.content, "i'll be cosplaying her for CF");
 assert.strictEqual(gank.price, null);
 assert.strictEqual(gank.likes, 5);
 assert.deepStrictEqual(gank.categories, []);
+// pictures are saved at full size: Gank's small copy address gets "=s0" (the original); other addresses stay
+assert.strictEqual(fullSizeUrl('https://lh3.googleusercontent.com/abc123=w340-h600'), 'https://lh3.googleusercontent.com/abc123=s0');
+assert.strictEqual(fullSizeUrl('https://lh3.googleusercontent.com/abc123'), 'https://lh3.googleusercontent.com/abc123=s0');
+assert.strictEqual(fullSizeUrl('https://cdn.example.com/video.mp4'), 'https://cdn.example.com/video.mp4');
+assert.strictEqual(normalizeGankPost({ id: 'p', title: 'x', postMedia: [{ url: 'https://lh3.googleusercontent.com/zz=s340', type: 'image', sort: 1 }] }).media[0].url, 'https://lh3.googleusercontent.com/zz=s0');
 assert.deepStrictEqual(normalizeGankPost({ id: 'p', title: 'x', postTags: [{ id: 'a', name: 'Booties' }, { id: 'b', name: 'PPV' }] }).categories, ['Booties', 'PPV']); // a post can be in several
 assert.strictEqual(normalizeGankPost({ id: 'p', title: 'x', accessType: 'payPerView', postPrices: { currency: 'USD', price: 10 } }).price, 10);
 assert.strictEqual(normalizeGankPost({ id: 'p', title: 'x', accessType: 'public', postPrices: { price: 10 } }).price, null); // a price only counts for pay per view

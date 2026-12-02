@@ -2,12 +2,15 @@ import http, { IncomingMessage, ServerResponse } from 'http';
 import fs from 'fs/promises';
 import path from 'path';
 import readline from 'readline';
-import { ChildProcess, spawn } from 'child_process';
+import { ChildProcess, execFile, spawn } from 'child_process';
+import { configuredContent, copyLibrary, inspectTarget, isAvailable, markLibrary, saveContentDir } from './hub/libraryLocation';
+import { previewOf } from './hub/videoPreview';
+import { videoThumbnail } from './hub/videoThumb';
 import { createReadStream, createWriteStream } from 'fs';
 import { pipeline } from 'stream/promises';
 import { MEDIA_FILE } from './hub/outbox';
 import { hasYappSession, readCachedTiers, readCachedTierInfo, fetchYappTiers } from './hub/publishers/yapp';
-import { listQueue, readPublished } from './hub/queue';
+import { listQueue, readPublished, resolvePending } from './hub/queue';
 import { listLibrary, movePostsIntoFolder, moveRemovedPosts, readPost } from './hub/library';
 import { startBackup, stopBackup, getBackupState } from './hub/backup';
 import { linkPatreonPosts } from './hub/patreonLinks';
@@ -15,13 +18,16 @@ import { fetchYappAnalytics, readCachedAnalytics, monthlyEarnings, dailyEarnings
 import { listProducts, productEntries } from './hub/products';
 import { fetchPatreonEarnings, fetchPatreonSummary, hasPatreonSession, readCachedPatreon, savePatreonToken } from './hub/patreon';
 import { hasPatreonWeb, savePatreonWeb } from './hub/patreonWeb';
+import { hasTurbo, saveTurbo } from './hub/turbo';
+import { checkModeration, readPatreonModeration } from './hub/patreonModeration';
+import { clearFailure, collectNotifications, detectChanges, dismiss, refreshHousekeeping, snapshotFrom } from './hub/notifications';
 import { fetchGankSummary, fetchGankRange, fetchGankCategories, hasGankSession, readCachedGank, GANK_SESSION_FILE } from './hub/gank';
 import { rangeRows } from './hub/analytics';
 import { daysBetween, granularityFor, isDate } from './hub/range';
 import { fetchUsdIdr, rateIsStale, readCachedRate } from './hub/rates';
-import { startLogin, cancelLogin, getLoginState } from './hub/yappLogin';
+import { startLogin, dismissLogin, cancelLogin, getLoginState } from './hub/yappLogin';
 import { gankSessionFromStorage } from './hub/gank';
-import { startGankLogin, cancelGankLogin, getGankLoginState } from './hub/gankLogin';
+import { startGankLogin, dismissGankLogin, cancelGankLogin, getGankLoginState } from './hub/gankLogin';
 import { isInside, isLocalHost, isTrusted } from './hub/guard';
 import { writeFileAtomic } from './hub/atomic';
 import { hasDiscord, readDiscord, saveDiscord, sendDiscordEmbed, sendDiscordText } from './hub/discord';
@@ -35,8 +41,27 @@ const PUBLIC_DIR = path.resolve(process.cwd(), 'public');
 const OUTBOX_DIR = path.resolve(process.cwd(), 'Outbox');
 const SESSION_DIR = path.resolve(process.cwd(), 'data', 'sessions');
 const PUBLISHED_FILE = path.resolve(process.cwd(), 'data', 'published.json');
-const CONTENT_DIR = path.resolve(process.cwd(), 'Content');
-const POSTS_DIR = path.join(CONTENT_DIR, 'posts'); // posts and products are siblings: Content/posts, Content/products
+// the library's folder: Content, or the one chosen in Settings. It changes when the library is moved.
+let CONTENT_DIR = configuredContent();
+let POSTS_DIR = path.join(CONTENT_DIR, 'posts'); // posts and products are siblings: posts/, products/
+let move: { state: 'idle' | 'copying' | 'done' | 'error'; message: string } = { state: 'idle', message: '' };
+const libraryState = () => ({ dir: CONTENT_DIR, available: isAvailable(CONTENT_DIR), move });
+// With the drive missing nothing may write there: a backup would build a second library out of the platforms' copies.
+function backupNow(): void {
+  if (!isAvailable(CONTENT_DIR)) throw new Error(`The library folder ${CONTENT_DIR} is not there. Plug its drive in, or choose the folder again in Settings.`);
+  if (move.state === 'copying') throw new Error('The library is being copied. Try again when it finishes.');
+  startBackup(CONTENT_DIR, () => refreshHousekeepingNow());
+}
+function useLibrary(dir: string): void {
+  saveContentDir(dir);
+  CONTENT_DIR = path.resolve(dir);
+  POSTS_DIR = path.join(CONTENT_DIR, 'posts');
+  refreshHousekeepingNow();
+}
+// Asks Windows for a folder. The window opens on this computer, over the browser.
+const PICK_FOLDER = "Add-Type -AssemblyName System.Windows.Forms; $dialog = New-Object System.Windows.Forms.FolderBrowserDialog; $dialog.Description = 'Choose a folder for your ELT Bot library'; $owner = New-Object System.Windows.Forms.Form -Property @{ TopMost = $true }; if ($dialog.ShowDialog($owner) -eq 'OK') { [Console]::OutputEncoding = [System.Text.Encoding]::UTF8; $dialog.SelectedPath }";
+const pickFolder = (): Promise<string> => new Promise((resolve, reject) => execFile('powershell.exe', ['-NoProfile', '-STA', '-Command', PICK_FOLDER], { timeout: 10 * 60_000, windowsHide: true }, (error, stdout) => (error ? reject(new Error('Windows could not show the folder window')) : resolve(stdout.trim()))));
+const openInExplorer = (folder: string): void => { spawn('explorer.exe', [folder], { detached: true, stdio: 'ignore' }).unref(); };
 const THUMB_DIR = path.resolve(process.cwd(), 'data', 'thumbs');
 const MIN_SCHEDULE_LEAD_MS = 5 * 60_000;
 const POST_NAME = /^[a-z0-9-]{1,80}$/;
@@ -89,6 +114,7 @@ async function refreshAnalytics(): Promise<void> {
   try {
     await fetchYappAnalytics();
     analyticsError = '';
+    noteChanges();
   } catch (error) {
     analyticsError = error instanceof Error ? error.message : 'Could not read your earnings';
     appendLog(`[GUI] ${analyticsError}`);
@@ -109,6 +135,7 @@ async function refreshGank(): Promise<void> {
   try {
     await fetchGankSummary();
     gankError = '';
+    noteChanges();
   } catch (error) {
     gankError = error instanceof Error ? error.message : 'Could not read Gank';
     appendLog(`[GUI] ${gankError}`);
@@ -120,13 +147,15 @@ async function refreshGank(): Promise<void> {
 // Patreon: read-only (its API cannot create posts), with the Creator's Access Token saved from Settings.
 let patreonRefreshing = false;
 let patreonError = '';
-const patreonState = () => ({ ready: hasPatreonSession(), canPost: hasPatreonWeb(),refreshing: patreonRefreshing, error: patreonError, summary: readCachedPatreon() });
+// webExpired: the last Patreon check turned the posting cookie down (patreonWeb.ts words those errors "paste ... again")
+const patreonState = () => ({ ready: hasPatreonSession(), canPost: hasPatreonWeb(), webExpired: /paste (it|your session cookie) again/i.test(moderationError), refreshing: patreonRefreshing, error: patreonError, summary: readCachedPatreon() });
 async function refreshPatreon(): Promise<void> {
   if (patreonRefreshing || !hasPatreonSession()) return;
   patreonRefreshing = true;
   try {
     await fetchPatreonSummary();
     patreonError = '';
+    noteChanges();
   } catch (error) {
     patreonError = error instanceof Error ? error.message : 'Could not read Patreon';
     appendLog(`[GUI] ${patreonError}`);
@@ -134,6 +163,41 @@ async function refreshPatreon(): Promise<void> {
     patreonRefreshing = false;
   }
 }
+
+// New members and sales: after each read of a platform, its numbers are compared with the last ones and the changes go to the bell.
+function noteChanges(): void {
+  try { detectChanges(snapshotFrom({ gank: readCachedGank(), patreon: readCachedPatreon(), yapp: readCachedAnalytics() })); } catch (error) { appendLog(`[GUI] Notifications: ${error instanceof Error ? error.message : 'could not compare the numbers'}`); }
+}
+function notificationsNow() {
+  try {
+    return collectNotifications({
+      errors: [{ platform: 'Yapp', message: analyticsError }, { platform: 'Gank', message: gankError }, { platform: 'Patreon', message: patreonError || moderationError }, { platform: 'Discord', message: String(botState().error ?? '') }],
+      flagged: readPatreonModeration()?.flagged ?? [],
+      published: readPublished(PUBLISHED_FILE)
+    });
+  } catch { return []; } // a broken file must not take the status down
+}
+
+// Patreon posts the app made that Patreon suspended (checked every 30 minutes while the dashboard runs, and on request).
+let moderationChecking = false;
+let moderationError = '';
+const moderationState = () => ({ checking: moderationChecking, error: moderationError, checkedAt: readPatreonModeration()?.checkedAt ?? null, flagged: readPatreonModeration()?.flagged ?? [] });
+async function refreshModeration(): Promise<void> {
+  if (moderationChecking || !hasPatreonWeb()) return;
+  moderationChecking = true;
+  try {
+    await checkModeration();
+    moderationError = '';
+  } catch (error) {
+    moderationError = error instanceof Error ? error.message : 'Could not check Patreon';
+    appendLog(`[GUI] ${moderationError}`);
+  } finally {
+    moderationChecking = false;
+  }
+}
+
+// A saved login file only proves there was a sign-in once: the platform's last answer says whether it still works.
+const loginExpired = (error: string): boolean => /login expired/i.test(error);
 
 function getStatus() {
   const yappReady = hasYappSession();
@@ -144,13 +208,18 @@ function getStatus() {
     gankLogin: getGankLoginState(),
     backup: getBackupState(),
     analytics: analyticsSummary(),
-    gank: gankState(),
+    library: libraryState(),
+    gank: { ...gankState(), expired: loginExpired(gankError) },
     patreon: patreonState(),
+    // shortcut: the saved upload token is only tried when a video is uploaded, so an expired one shows then, not here
+    turbo: { ready: hasTurbo(), expired: false },
+    moderation: moderationState(),
+    notifications: notificationsNow(),
     discord: { ready: hasDiscord(), channel: readDiscord()?.channelName ?? '', welcome: botState() },
     rate: readCachedRate(),
     // Only Yapp's tiers and readiness are read from here; Gank and Patreon readiness come from `gank` and `patreon` above.
     posting: [
-      { id: 'yapp', name: 'Yapp', ready: yappReady, note: yappReady ? 'Ready' : 'Needs your session', tiers: readCachedTiers(), tierInfo: readCachedTierInfo() }
+      { id: 'yapp', name: 'Yapp', ready: yappReady, expired: loginExpired(analyticsError), note: yappReady ? 'Ready' : 'Needs your session', tiers: readCachedTiers(), tierInfo: readCachedTierInfo() }
     ]
   };
 }
@@ -177,7 +246,7 @@ function runPost(args: string[]): void {
     appendLog(`[GUI] post finished with exit code ${code ?? 'unknown'}`);
     activeProcess = null;
     // A post that went out is not in the library until a backup reads it (it is quick: only what is new is saved), so run one now.
-    if (args.includes('--live')) { try { startBackup(CONTENT_DIR); } catch { /* no Yapp or Gank login to back up from */ } }
+    if (args.includes('--live')) { try { backupNow(); } catch { /* no Yapp or Gank login to back up from */ } }
   });
   activeProcess.on('error', error => appendLog(`[GUI] Failed to start job: ${error.message}`));
 }
@@ -284,6 +353,7 @@ async function handlePostApi(request: IncomingMessage, response: ServerResponse,
 
     if (url.pathname === '/api/library/move-removed' && request.method === 'POST') {
       if (activeProcess || getBackupState().state === 'running') throw new Error('Wait for the running job to finish first');
+      if (move.state === 'copying') throw new Error('The library is being copied. Try again when it finishes.');
       sendJson(response, 200, { moved: moveRemovedPosts(CONTENT_DIR) });
       return true;
     }
@@ -298,6 +368,78 @@ async function handlePostApi(request: IncomingMessage, response: ServerResponse,
       return true;
     }
 
+    // everything the app reads from the platforms, at once (the bell's "Check again" and Settings' "Refresh all")
+    if (url.pathname === '/api/refresh-all' && request.method === 'POST') {
+      void refreshAnalytics();
+      void refreshGank();
+      void refreshPatreon();
+      void refreshModeration();
+      if (hasYappSession()) fetchYappTiers().catch(error => appendLog(`[GUI] Could not load membership tiers: ${error.message}`));
+      if (hasGankSession()) fetchUsdIdr().catch(error => appendLog(`[GUI] ${error.message}`));
+      refreshHousekeepingNow();
+      sendJson(response, 202, { ok: true });
+      return true;
+    }
+    if (url.pathname === '/api/notifications/dismiss' && request.method === 'POST') {
+      const body = JSON.parse(await readBody(request) || '{}') as { id?: unknown };
+      if (typeof body.id !== 'string' || !body.id || body.id.length > 300) throw new Error('Unknown notification');
+      dismiss(body.id);
+      sendJson(response, 200, { ok: true });
+      return true;
+    }
+    if (url.pathname === '/api/post/resolve' && request.method === 'POST') {
+      const body = JSON.parse(await readBody(request) || '{}') as { name?: string; target?: string; posted?: unknown };
+      if (activeProcess) throw new Error('A post is being sent right now, try again in a moment'); // it writes the same file
+      if (typeof body.posted !== 'boolean') throw new Error('Say whether it was posted');
+      writeFileAtomic(PUBLISHED_FILE, JSON.stringify(resolvePending(readPublished(PUBLISHED_FILE), String(body.name), String(body.target), body.posted), null, 2));
+      clearFailure(String(body.name), String(body.target));
+      sendJson(response, 200, { ok: true });
+      return true;
+    }
+
+    if (url.pathname === '/api/library/location/pick' && request.method === 'POST') {
+      sendJson(response, 200, { dir: await pickFolder() });
+      return true;
+    }
+    // Without "apply" this only says what choosing the folder would do, so the page can ask first.
+    if (url.pathname === '/api/library/location' && request.method === 'POST') {
+      const body = JSON.parse(await readBody(request) || '{}') as { dir?: unknown; apply?: unknown };
+      if (activeProcess || getBackupState().state === 'running' || move.state === 'copying') throw new Error('Wait for the current job to finish first');
+      const target = String(body.dir ?? '').trim();
+      const { mode } = inspectTarget(CONTENT_DIR, target);
+      if (mode === 'copy' && !isAvailable(CONTENT_DIR)) throw new Error('The current library is not there to copy. Plug its drive in first, or choose a folder that already holds your library.');
+      if (body.apply !== true) { sendJson(response, 200, { mode, dir: path.resolve(target) }); return true; }
+      if (mode === 'use') {
+        markLibrary(target);
+        useLibrary(target);
+        move = { state: 'done', message: 'Now using that library.' };
+      } else {
+        const from = CONTENT_DIR;
+        move = { state: 'copying', message: 'Copying your library…' };
+        copyLibrary(from, target, (done, total) => { move = { state: 'copying', message: `Copying your library: ${done} of ${total} files, each one checked` }; })
+          .then(files => { useLibrary(target); move = { state: 'done', message: `Copied and checked ${files} files. The old folder is still at ${from}.` }; })
+          .catch(error => { move = { state: 'error', message: `The library was not moved: ${error.message}` }; appendLog(`[GUI] ${move.message}`); });
+      }
+      sendJson(response, 202, { ok: true, mode });
+      return true;
+    }
+    // Opens the library, or one post's or product's folder, in Explorer. A folder is named, never a path.
+    if (url.pathname === '/api/folder/open' && request.method === 'POST') {
+      const body = JSON.parse(await readBody(request) || '{}') as { kind?: unknown; dir?: unknown };
+      if (!isAvailable(CONTENT_DIR)) throw new Error('The library folder is not there');
+      let folder = CONTENT_DIR;
+      if (body.kind === 'post' || body.kind === 'product') {
+        const parent = body.kind === 'post' ? POSTS_DIR : path.join(CONTENT_DIR, 'products');
+        const name = String(body.dir ?? '');
+        folder = path.resolve(parent, name);
+        if (!name || name.startsWith('.') || /[\\/:*?"<>|]/.test(name) || !isInside(parent, folder)) throw new Error('Unknown folder');
+      }
+      if (!(await fs.stat(folder).then(found => found.isDirectory(), () => false))) throw new Error('That folder is not there');
+      openInExplorer(folder);
+      sendJson(response, 200, { ok: true });
+      return true;
+    }
+
     if (url.pathname === '/api/queue/remove' && request.method === 'POST') {
       const body = JSON.parse(await readBody(request) || '{}') as { name?: string };
       if (!POST_NAME.test(body.name || '')) throw new Error('Unknown post');
@@ -307,6 +449,7 @@ async function handlePostApi(request: IncomingMessage, response: ServerResponse,
       // Yapp holds the schedule, so removing our copy would not cancel it and we would lose track of it.
       if (item.state === 'scheduled') throw new Error("This post is scheduled on Yapp. Cancel it in Yapp's Scheduled tab first.");
       await fs.rm(path.join(OUTBOX_DIR, item.name), { recursive: true });
+      for (const target of ['yapp', 'ganknow', 'patreon']) clearFailure(item.name, target); // a deleted draft has nothing left to retry
       sendJson(response, 200, { ok: true });
       return true;
     }
@@ -390,6 +533,9 @@ async function handlePostApi(request: IncomingMessage, response: ServerResponse,
       const session = gankSessionFromStorage(file.token, file.expiresAt);
       if (!session) throw new Error('That file has no Gank login token');
       writeFileAtomic(GANK_SESSION_FILE, JSON.stringify({ ...session, savedAt: new Date().toISOString() }));
+      await dismissGankLogin();
+      gankError = '';
+      appendLog('[GUI] Connected to Gank');
       void refreshGank();
       sendJson(response, 200, { ok: true });
       return true;
@@ -408,6 +554,19 @@ async function handlePostApi(request: IncomingMessage, response: ServerResponse,
       const text = await readBody(request);
       if (text.length > 9_000) throw new Error('That is too long to be a Patreon cookie');
       await savePatreonWeb((JSON.parse(text || '{}') as { cookie?: unknown }).cookie);
+      moderationError = ''; // it was about the old cookie
+      appendLog('[GUI] Connected to Patreon for posting');
+      void refreshModeration();
+      sendJson(response, 200, { ok: true });
+      return true;
+    }
+    // turbo.cr, where videos are hosted for Patreon posts. The cookies are only used to read the account's upload token from its
+    // upload page; that token is what gets saved. Checked against turbo.cr first, so a wrong paste is refused with the reason.
+    if (url.pathname === '/api/session/turbo' && request.method === 'PUT') {
+      const text = await readBody(request);
+      if (text.length > 9_000) throw new Error('That is too long to be turbo.cr cookies');
+      await saveTurbo((JSON.parse(text || '{}') as { cookie?: unknown }).cookie);
+      appendLog('[GUI] Connected to turbo.cr');
       sendJson(response, 200, { ok: true });
       return true;
     }
@@ -469,6 +628,12 @@ async function handlePostApi(request: IncomingMessage, response: ServerResponse,
       sendJson(response, 200, { ok: true });
       return true;
     }
+    if (url.pathname === '/api/patreon/moderation/check' && request.method === 'POST') {
+      if (!hasPatreonWeb()) throw new Error('Add your Patreon session cookie first');
+      void refreshModeration();
+      sendJson(response, 202, { ok: true });
+      return true;
+    }
     if (url.pathname === '/api/patreon/refresh' && request.method === 'POST') {
       if (!hasPatreonSession()) throw new Error('Add your Patreon token first');
       void refreshPatreon();
@@ -484,7 +649,7 @@ async function handlePostApi(request: IncomingMessage, response: ServerResponse,
 
     if (url.pathname === '/api/backup/start' && request.method === 'POST') {
       if (activeProcess) throw new Error('A post is being sent right now, try again in a moment');
-      startBackup(CONTENT_DIR);
+      backupNow();
       sendJson(response, 202, { ok: true });
       return true;
     }
@@ -500,6 +665,10 @@ async function handlePostApi(request: IncomingMessage, response: ServerResponse,
       const names = ((JSON.parse(text) as { cookies?: { name?: string }[] }).cookies || []).map(cookie => cookie.name);
       if (!names.includes('at') || !names.includes('rt')) throw new Error('That file has no Yapp login cookies (at, rt)');
       writeFileAtomic(path.join(SESSION_DIR, 'yapp.json'), text);
+      await dismissLogin();
+      analyticsError = ''; // it was about the old login; the refresh below sets it again if this one fails
+      appendLog('[GUI] Connected to Yapp');
+      void refreshAnalytics();
       fetchYappTiers().catch(error => appendLog(`[GUI] Could not load membership tiers: ${error.message}`)); // in the background
       sendJson(response, 200, { ok: true });
       return true;
@@ -562,7 +731,7 @@ async function thumbnailOf(file: string, width: number): Promise<string> {
   const canvas = createCanvas(Math.max(1, Math.round(image.width * scale)), Math.max(1, Math.round(image.height * scale)));
   canvas.getContext('2d').drawImage(image, 0, 0, canvas.width, canvas.height);
   await fs.mkdir(THUMB_DIR, { recursive: true });
-  await fs.writeFile(cached, canvas.toBuffer('image/jpeg', 80));
+  writeFileAtomic(cached, canvas.toBuffer('image/jpeg', 80));
   return cached;
 }
 async function serveMedia(request: IncomingMessage, response: ServerResponse, pathname: string, query: URLSearchParams): Promise<void> {
@@ -575,16 +744,22 @@ async function serveMedia(request: IncomingMessage, response: ServerResponse, pa
   const file = parts[0] === 'products' && parts.length === 3 ? path.resolve(CONTENT_DIR, ...parts) : path.resolve(POSTS_DIR, ...parts);
   if (!type || !isInside(CONTENT_DIR, file)) return deny(404);
   const width = Number(query.get('w'));
-  if (width >= 16 && width <= 1600 && type.startsWith('image/') && type !== 'image/gif') {
+  const isVideo = type.startsWith('video/');
+  if (width >= 16 && width <= 1600 && type !== 'image/gif' && (type.startsWith('image/') || isVideo)) {
     try {
-      const small = await thumbnailOf(file, Math.round(width));
+      const small = await thumbnailOf(isVideo ? await videoThumbnail(file) : file, Math.round(width));
       response.writeHead(200, { 'Content-Type': 'image/jpeg', 'Cache-Control': 'private, max-age=86400' });
       createReadStream(small).on('error', () => response.destroy()).pipe(response);
       return;
     } catch { /* a picture that cannot be shrunk is served as it is, below */ }
   }
+  // the smaller copy once it is made; until then the original plays
+  let source = file, sent = type;
+  if (isVideo && query.get('preview') === '1') {
+    try { const preview = previewOf(file, message => appendLog(`[GUI] ${message}`)); if (preview) { source = preview; sent = 'video/mp4'; } } catch { /* a missing file is answered below */ }
+  }
   try {
-    const { size } = await fs.stat(file);
+    const { size } = await fs.stat(source);
     const range = /^bytes=(\d*)-(\d*)$/.exec(request.headers.range || '');
     let start = 0;
     let end = size - 1;
@@ -593,8 +768,8 @@ async function serveMedia(request: IncomingMessage, response: ServerResponse, pa
       end = range[1] && range[2] ? Math.min(Number(range[2]), size - 1) : size - 1;
       if (start > end || start >= size) { response.writeHead(416, { 'Content-Range': `bytes */${size}` }); response.end(); return; }
     }
-    response.writeHead(range ? 206 : 200, { 'Content-Type': type, 'Accept-Ranges': 'bytes', 'Content-Length': end - start + 1, 'Cache-Control': 'private, max-age=3600', ...(range ? { 'Content-Range': `bytes ${start}-${end}/${size}` } : {}) });
-    createReadStream(file, { start, end }).on('error', () => response.destroy()).pipe(response);
+    response.writeHead(range ? 206 : 200, { 'Content-Type': sent, 'Accept-Ranges': 'bytes', 'Content-Length': end - start + 1, 'Cache-Control': 'private, max-age=3600', ...(range ? { 'Content-Range': `bytes ${start}-${end}/${size}` } : {}) });
+    createReadStream(source, { start, end }).on('error', () => response.destroy()).pipe(response);
   } catch {
     deny(404);
   }
@@ -637,8 +812,8 @@ const refreshAnalyticsIfStale = () => {
   const cached = readCachedAnalytics();
   if (!cached || Date.now() - new Date(cached.fetchedAt).getTime() > ANALYTICS_MAX_AGE_MS) void refreshAnalytics();
 };
-const movedPosts = movePostsIntoFolder(CONTENT_DIR); // tidy loose post folders (earlier backups) into Content/posts
-try { linkPatreonPosts(CONTENT_DIR); } catch { /* the Patreon badges are filled in by the next backup */ }
+const movedPosts = isAvailable(CONTENT_DIR) ? movePostsIntoFolder(CONTENT_DIR) : 0; // tidy loose post folders (earlier backups) into posts/
+try { if (isAvailable(CONTENT_DIR)) linkPatreonPosts(CONTENT_DIR); } catch { /* the Patreon badges are filled in by the next backup */ }
 if (movedPosts) console.info(`[GUI] Moved ${movedPosts} post folders into Content/posts`);
 const refreshGankIfStale = () => {
   const cached = readCachedGank();
@@ -656,7 +831,14 @@ const refreshRateIfStale = () => {
 if (botWanted() && hasDiscord()) startBot().catch(error => appendLog(`[GUI] Discord: ${error.message}`));
 refreshAnalyticsIfStale();
 refreshGankIfStale();
+refreshPatreonIfStale();
 refreshRateIfStale();
+void refreshModeration();
+setInterval(() => void refreshModeration(), 30 * 60_000).unref();
+// housekeeping reads the headers of every saved picture, so it runs at start and then every 6 hours
+const refreshHousekeepingNow = () => { try { refreshHousekeeping(POSTS_DIR); } catch (error) { appendLog(`[GUI] Notifications: ${error instanceof Error ? error.message : 'housekeeping failed'}`); } };
+refreshHousekeepingNow();
+setInterval(refreshHousekeepingNow, 6 * 3600_000).unref();
 setInterval(refreshRateIfStale, ANALYTICS_MAX_AGE_MS).unref();
 setInterval(refreshAnalyticsIfStale, ANALYTICS_MAX_AGE_MS).unref();
 setInterval(refreshGankIfStale, ANALYTICS_MAX_AGE_MS).unref();

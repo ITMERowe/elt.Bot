@@ -19,7 +19,10 @@ function checkForm() {
 	if (!yappReady && targetsNow().includes('yapp')) return ['Connect Yapp first. Use Connect Yapp above.', null];
 	if (chosenVisibility() === 'members' && !$$('#tierList input:checked').length) return ['Pick at least one membership tier.', null];
 	if (patreonOn() && chosenWhen() === 'schedule') return ['Patreon cannot be scheduled from here yet. Switch Patreon off or post now.', '#targetPills button[data-target="patreon"]'];
-	if (patreonOn() && [...$('#postFiles').files].some(file => !/\.(jpe?g|jfif|png|gif|webp)$/i.test(file.name))) return ['Patreon takes pictures only for now. Switch Patreon off for a post with video.', '#targetPills button[data-target="patreon"]'];
+	// Patreon cannot take video: with turbo.cr connected the video is uploaded there (up to 750 MB) and its link goes in the post.
+	const videos = patreonOn() ? [...$('#postFiles').files].filter(file => !/\.(jpe?g|jfif|png|gif|webp)$/i.test(file.name)) : [];
+	if (videos.length && !turbo.ready) return ['Patreon takes pictures only. Connect turbo.cr in Settings to post a video, or switch Patreon off.', '#targetPills button[data-target="patreon"]'];
+	if (videos.some(file => file.size > 750 * 1024 * 1024)) return ['turbo.cr takes videos up to 750 MB. Switch Patreon off for a bigger one.', '#targetPills button[data-target="patreon"]'];
 	if (chosenVisibility() === 'ppv' && !(Number.isInteger(Number($('#postPrice').value)) && Number($('#postPrice').value) >= 1)) return ['Enter the price in whole rupiah.', '#postPrice'];
 	if (chosenVisibility() === 'ppv' && !(Number($('#postPriceUsd').value) >= 0.01 && Math.abs(Number($('#postPriceUsd').value) * 100 - Math.round(Number($('#postPriceUsd').value) * 100)) < 1e-6)) return ['Enter the price in dollars, up to two decimals.', '#postPriceUsd'];
 	if (chosenWhen() === 'schedule') {
@@ -287,8 +290,8 @@ $('#newPost').addEventListener('click', openComposer);
 $('#closeComposer').addEventListener('click', () => $('#composerDialog').close());
 $('#loginFromComposer').addEventListener('click', event => { event.preventDefault(); $('#composerDialog').close(); connectYapp(); });
 $('#composerDialog').addEventListener('click', event => { if (event.target === event.currentTarget) event.currentTarget.close(); }); // click on the backdrop
-$('#toastClose').addEventListener('click', () => { $('#toast').hidden = true; });
-$('#toastAction').addEventListener('click', () => { $('#toast').hidden = true; openComposer(); });
+$('#toastClose').addEventListener('click', hideToast);
+$('#toastAction').addEventListener('click', () => { hideToast(); openComposer(); });
 // N opens a new post, unless you are typing somewhere.
 document.addEventListener('keydown', event => {
 	if (event.key.toLowerCase() !== 'n' || event.ctrlKey || event.metaKey || event.altKey || $('#composerDialog').open) return;

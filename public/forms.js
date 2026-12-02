@@ -1,7 +1,41 @@
+// The notification bell. The server sends every entry (a connection error, a post that did not go out, a post Patreon suspended or
+// approved, a new member or sale, housekeeping). The badge counts the ones not seen before in this browser; opening the bell marks
+// them seen; a warning that is new also shows as one toast.
+function seenNotifications() {
+	try { return JSON.parse(localStorage.getItem('seenNotifs') || '[]'); } catch { return []; }
+}
+const toasted = new Set();
+function renderNotifications() { // not renderModeration: discord.js already has that name
+	const seen = seenNotifications();
+	const fresh = notifications.filter(item => !seen.includes(item.id));
+	$('#notifCount').hidden = !fresh.length;
+	$('#notifCount').textContent = fresh.length;
+	const label = fresh.length ? `Notifications, ${fresh.length} new` : 'Notifications';
+	$('#notifButton').setAttribute('aria-label', label);
+	$('#notifButton').title = label;
+	$('#notifCheck').disabled = !!moderation.checking;
+	$('#notifList').innerHTML = notifications.length ? notifications.map(item => {
+		const when = item.at ? new Date(item.at).toLocaleString([], { month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' }) : '';
+		const inner = `<b>${escapeHtml(item.title)}</b><span class="${item.level}">${escapeHtml(item.detail)}</span>${when ? `<small>${escapeHtml(when)}</small>` : ''}`;
+		const external = /^https?:/.test(item.url || '');
+		const button = (act, text) => `<button type="button" class="link-button" data-act="${act}" data-id="${escapeHtml(item.id)}">${text}</button>`;
+		const actions = item.resolve ? button('posted', 'It was posted') + button('not-posted', 'Not posted') : item.dismissible ? button('dismiss', 'Dismiss') : '';
+		const body = item.url ? `<a class="notif-item" href="${escapeHtml(item.url)}"${external ? ' target="_blank" rel="noopener"' : ''}>${inner}</a>` : `<div class="notif-item">${inner}</div>`;
+		return actions ? `<div class="notif-entry">${body}<div class="notif-actions">${actions}</div></div>` : body;
+	}).join('') : '<p class="notif-empty">Nothing needs your attention.</p>';
+	const alerts = fresh.filter(item => item.level === 'warn' && !toasted.has(item.id));
+	alerts.forEach(item => toasted.add(item.id));
+	if (alerts.length) toast(alerts.length === 1 ? `${alerts[0].title}: ${alerts[0].detail}` : `${alerts.length} new notifications need attention`, { error: true });
+}
+function markNotificationsSeen() {
+	try { localStorage.setItem('seenNotifs', JSON.stringify(notifications.map(item => item.id))); } catch { /* the badge just shows again */ }
+	renderNotifications();
+}
+
 // Settings and the sidebar
 function renderSettings() {
-	$('#gankChip').textContent = gank.ready ? 'Connected' : 'Needs login';
-	$('#gankChip').className = `chip ${gank.ready ? 'good' : 'warn'}`;
+	$('#gankChip').textContent = gank.expired ? 'Login expired' : gank.ready ? 'Connected' : 'Needs login';
+	$('#gankChip').className = `chip ${gank.ready && !gank.expired ? 'good' : 'warn'}`;
 	$('#gankRefresh').hidden = !gank.ready;
 	$('#gankText').hidden = gank.ready; // the chip says it is connected, so the hint only shows until then
 	if (gank.error) say($('#gankMessage'), gank.error, true);
@@ -11,11 +45,23 @@ function renderSettings() {
 	$('#patreonSave').classList.toggle('primary', !patreon.ready); // Save is the main action only until the token is in
 	$('#patreonText').hidden = patreon.ready;
 	if (patreon.error) say($('#patreonMessage'), patreon.error, true);
-	$('#loginChip').textContent = yappReady ? 'Connected' : 'Needs login';
-	$('#loginChip').className = `chip ${yappReady ? 'good' : 'warn'}`;
+	// one line for how fresh the numbers are
+	const reading = [['Yapp', analytics.refreshing], ['Gank', gank.refreshing], ['Patreon', patreon.refreshing || moderation.checking]].filter(([, busy]) => busy).map(([name]) => name);
+	const times = [['Yapp', analytics.fetchedAt], ['Gank', gank.summary?.fetchedAt], ['Patreon', patreon.summary?.fetchedAt]].filter(([, at]) => at).map(([name, at]) => `${name} ${new Date(at).toLocaleString([], { month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' })}`);
+	$('#updatedLine').textContent = reading.length ? `Reading ${reading.join(', ')}…` : times.length ? `Last read: ${times.join(' · ')}` : '';
+	// the line under the cookie field: what the dashboard knows about the posting login. Other messages there (saving, refused) are left alone.
+	const posting = patreon.webExpired ? 'Posting login expired. Connect Patreon again.' : patreon.canPost ? 'Posting login saved.' : '';
+	if (posting !== renderSettings.posting) { renderSettings.posting = posting; say($('#patreonCookieMessage'), posting, !!patreon.webExpired); }
+	$('#turboChip').textContent = turbo.ready ? 'Connected' : 'Needs login';
+	$('#turboChip').className = `chip ${turbo.ready ? 'good' : 'warn'}`;
+	$('#openTurbo').classList.toggle('primary', !turbo.ready);
+	$('#turboText').hidden = turbo.ready;
+	$('#loginChip').textContent = yappExpired ? 'Login expired' : yappReady ? 'Connected' : 'Needs login';
+	$('#loginChip').className = `chip ${yappReady && !yappExpired ? 'good' : 'warn'}`;
 	$('#sessionText').hidden = yappReady;
+	$('#yappRefresh').hidden = !yappReady;
 	$('#backupStart').disabled = !(yappReady || gank.ready) || backupRunning;
-	$('#backupStart').title = yappReady ? '' : 'Connect Yapp first';
+	$('#backupStart').title = yappReady || gank.ready ? '' : 'Connect Yapp or Gank first';
 	$('#backupChip').textContent = `${library.items.length} backed up`;
 	$('#backupChip').className = `chip ${library.items.length ? 'good' : 'plain'}`;
 	$('#backupLegacy').hidden = !library.legacy;
@@ -99,10 +145,21 @@ let toastTimer;
 function toast(text, { error = false, edit = false } = {}) {
 	clearTimeout(toastTimer);
 	$('#toastText').textContent = text;
+	$('#toastIcon').textContent = error ? 'error' : 'check_circle';
 	$('#toast').className = `toast${error ? ' error' : ''}`;
 	$('#toastAction').hidden = !edit;
 	$('#toast').hidden = false;
-	if (!error) toastTimer = setTimeout(() => { $('#toast').hidden = true; }, 7000);
+	// every toast closes itself: 3 seconds for a short message, longer for a long one (about 60 ms a letter, 10 seconds at most), and
+	// 7 seconds while it offers "Edit post" so there is time to click it
+	toastTimer = setTimeout(hideToast, edit ? 7000 : Math.min(10000, Math.max(3000, text.length * 60)));
+}
+// closing slides it out first (the .leaving animation), then hides it; a new toast in the meantime cancels the close
+function hideToast() {
+	const el = $('#toast');
+	if (el.hidden) return;
+	clearTimeout(toastTimer);
+	el.classList.add('leaving');
+	setTimeout(() => { if (el.classList.contains('leaving')) { el.hidden = true; el.classList.remove('leaving'); } }, 180);
 }
 // The category picker exists only for platforms that have categories (Gank) and only while Gank is a target; Yapp and Patreon ignore it.
 // A post can be in several categories: the chosen ones show as chips, the rest are in the dropdown under them.
@@ -150,6 +207,10 @@ function finishRun(logs) {
 		const message = ok ? 'Preview ran. Nothing was posted. Details are in Activity.' : 'The preview hit a problem. See Activity.';
 		say($('#postMessage'), message, !ok);
 		if (!$('#composerDialog').open) toast(message, { error: !ok, edit: true });
+	} else if (!ok && /: may have gone out/.test(text)) {
+		if (run.fromForm) resetForm();
+		closeComposerAfterRun(run);
+		toast('A send was not confirmed. Check the platform before sending it again. Details are in Activity.', { error: true });
 	} else if (!ok && sent) {
 		if (run.fromForm) resetForm(); // part of it went out, and a rerun skips that part
 		closeComposerAfterRun(run);
@@ -164,6 +225,7 @@ function finishRun(logs) {
 	}
 	syncBusy();
 	refreshQueue();
+	refreshLibrary();
 }
 
 // Tiers
@@ -218,13 +280,18 @@ async function refresh() {
 		$('#connectionText').textContent = 'Online';
 		$('#botState').textContent = data.running ? 'posting' : 'idle';
 		const yapp = (data.posting || []).find(platform => platform.id === 'yapp') || {};
-		const signature = JSON.stringify([yapp.ready, yapp.tiers, yapp.tierInfo, data.analytics, data.gank, data.patreon, data.discord, data.rate]);
+		const signature = JSON.stringify([yapp.ready, yapp.expired, yapp.tiers, yapp.tierInfo, data.analytics, data.gank, data.patreon, data.turbo, data.moderation, data.notifications, data.discord, data.rate]);
 		if (signature !== refresh.signature) {
 			refresh.signature = signature;
 			yappReady = !!yapp.ready;
+			yappExpired = !!yapp.expired;
 			analytics = data.analytics || analytics;
 			gank = data.gank || gank;
 			patreon = data.patreon || patreon;
+			turbo = data.turbo || turbo;
+			moderation = data.moderation || moderation;
+			notifications = data.notifications || [];
+			renderNotifications();
 			discord = data.discord || discord;
 			renderDiscord();
 			rate = data.rate || rate;

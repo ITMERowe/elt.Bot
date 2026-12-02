@@ -98,9 +98,8 @@ import { backupGank, GankBackupProgress } from './gankBackup';
   const root = fs.mkdtempSync(path.join(os.tmpdir(), 'elt-gank-late-'));
   const posts = path.join(root, 'posts');
   fs.mkdirSync(path.join(posts, '2026-11-13-i-miss-you-late0001'), { recursive: true });
-  fs.writeFileSync(path.join(posts, '2026-11-13-i-miss-you-late0001', 'meta.json'), JSON.stringify({ id: 'late1', title: 'i miss you', visibility: 'members', tiers: [], files: ['media-1.jpg', 'media-2.jpg'], platforms: { gank: { id: 'late1', visibility: 'members' } } }));
-  fs.writeFileSync(path.join(posts, '2026-11-13-i-miss-you-late0001', 'media-1.jpg'), Buffer.alloc(11));
-  fs.writeFileSync(path.join(posts, '2026-11-13-i-miss-you-late0001', 'media-2.jpg'), Buffer.alloc(22));
+  fs.writeFileSync(path.join(posts, '2026-11-13-i-miss-you-late0001', 'meta.json'), JSON.stringify({ id: 'late1', title: 'i miss you', visibility: 'members', tiers: [], files: ['media-1.jpg'], platforms: { gank: { id: 'late1', visibility: 'members' } } }));
+  fs.writeFileSync(path.join(posts, '2026-11-13-i-miss-you-late0001', 'media-1.jpg'), Buffer.alloc(3));
   fs.mkdirSync(path.join(posts, '2026-11-16-i-miss-you-yapp0001'), { recursive: true });
   fs.writeFileSync(path.join(posts, '2026-11-16-i-miss-you-yapp0001', 'meta.json'), JSON.stringify({ id: 'yapp1', title: 'i miss you', type: 'published', visibility: 'ppv', tiers: [], price: 5, createdAt: '2026-11-16T00:00:00Z', files: ['media-1.jpg'] }));
   fs.writeFileSync(path.join(posts, '2026-11-16-i-miss-you-yapp0001', 'media-1.jpg'), Buffer.alloc(11));
@@ -117,7 +116,7 @@ import { backupGank, GankBackupProgress } from './gankBackup';
   assert.ok(fs.existsSync(path.join(posts, '2026-11-16-i-miss-you-yapp0001', 'gank-media-2.jpg')));
   assert.ok(!fs.existsSync(path.join(posts, '2026-11-16-i-miss-you-yapp0001', 'gank-media-1.jpg')));
   assert.ok(!fs.existsSync(path.join(posts, '2026-11-13-i-miss-you-late0001'))); // its own folder is gone from posts/
-  assert.ok(fs.existsSync(path.join(root, 'merged', '2026-11-13-i-miss-you-late0001', 'media-2.jpg'))); // and kept in merged/
+  assert.ok(fs.existsSync(path.join(root, 'merged', '2026-11-13-i-miss-you-late0001', 'media-1.jpg'))); // and kept in merged/
   progress = fresh();
   await backupGank(posts, deps(), progress, () => false);
   assert.deepStrictEqual([progress.matched, progress.added, progress.skipped], [0, 0, 1]); // nothing more to do
@@ -148,6 +147,31 @@ import { backupGank, GankBackupProgress } from './gankBackup';
   assert.deepStrictEqual(fs.readdirSync(noSizes).filter(name => /^gank-media-/.test(name)), []); // both downloads were the same bytes as a saved picture
   assert.strictEqual(JSON.parse(fs.readFileSync(path.join(noSizes, 'meta.json'), 'utf8')).platforms.gank.files, null);
   fs.rmSync(root, { recursive: true, force: true });
+
+  // the saved Gank copy is the better one (all the files, more in them): it stays, takes the Yapp record, and the Yapp copy is set aside
+  const better = fs.mkdtempSync(path.join(os.tmpdir(), 'elt-gank-keep-'));
+  const keepPosts = path.join(better, 'posts');
+  const folderWith = (name: string, meta: object, files: Record<string, number>) => {
+    fs.mkdirSync(path.join(keepPosts, name), { recursive: true });
+    for (const [file, size] of Object.entries(files)) fs.writeFileSync(path.join(keepPosts, name, file), Buffer.alloc(size, 3));
+    fs.writeFileSync(path.join(keepPosts, name, 'meta.json'), JSON.stringify({ ...meta, files: Object.keys(files) }));
+  };
+  folderWith('2026-11-13-sunset-gankkeep', { id: 'keep1', title: 'sunset', visibility: 'public', tiers: [], turbo: { 'media-2.mp4': 'https://turbo.cr/embed/k' }, platforms: { gank: { id: 'keep1' }, patreon: { id: '7' } } }, { 'media-1.jpg': 900, 'media-2.mp4': 50 });
+  folderWith('2026-11-16-sunset-yapp0009', { id: 'yapp9', title: 'sunset', type: 'published', visibility: 'public', tiers: [], price: null, createdAt: '2026-11-16T00:00:00Z' }, { 'media-1.jpeg': 40, 'media-2.mp4': 50 });
+  sizes['https://m/keep-0.jpg'] = 40;
+  sizes['https://m/keep-1.mp4'] = 50;
+  list = [gankPost('keep1', 'sunset', 'public', ['https://m/keep-0.jpg', 'https://m/keep-1.mp4'])];
+  const fetchedSoFar = downloads.length;
+  progress = fresh();
+  await backupGank(keepPosts, deps(), progress, () => false);
+  assert.strictEqual(progress.matched, 1);
+  assert.strictEqual(downloads.length, fetchedSoFar); // nothing is fetched over or beside what is saved
+  const joined = JSON.parse(fs.readFileSync(path.join(keepPosts, '2026-11-13-sunset-gankkeep', 'meta.json'), 'utf8'));
+  assert.deepStrictEqual([joined.id, joined.files, joined.platforms.yapp.id, joined.platforms.gank.id, joined.platforms.patreon.id], ['yapp9', ['media-1.jpg', 'media-2.mp4'], 'yapp9', 'keep1', '7']);
+  assert.deepStrictEqual(joined.turbo, { 'media-2.mp4': 'https://turbo.cr/embed/k' });
+  assert.strictEqual(fs.statSync(path.join(keepPosts, '2026-11-13-sunset-gankkeep', 'media-1.jpg')).size, 900);
+  assert.ok(fs.existsSync(path.join(better, 'merged', '2026-11-16-sunset-yapp0009', 'media-1.jpeg'))); // the other copy is kept, aside
+  fs.rmSync(better, { recursive: true, force: true });
 
   fs.rmSync(dir, { recursive: true, force: true });
   console.log('gank backup tests passed');

@@ -1,9 +1,11 @@
 import * as fs from 'fs';
 import * as path from 'path';
 import { writeFileAtomic } from './atomic';
+import { readRetry } from './readRetry';
+import { sendFinal, UnclearSend } from './unclearSend';
 
 // Patreon's website calls, for posting: Patreon's public API cannot create posts, so this sends the same requests the site's
-// own editor does (captured 2026-11-22 with src/hub/patreonConsole.js). Auth is your logged-in session, pasted by hand in Settings:
+// own editor does (captured 2026-11-22 with src/tools/patreonConsole.js). Auth is your logged-in session, pasted by hand in Settings:
 // the session_id cookie from your browser (DevTools > Storage > Cookies > patreon.com). It expires, and Patreon may change these
 // calls without notice, so every failure says what Patreon answered.
 const SITE = 'https://www.patreon.com';
@@ -28,9 +30,10 @@ export function readPatreonWeb(): PatreonWebSession | null {
 }
 export const hasPatreonWeb = (): boolean => !!readPatreonWeb();
 
-// The anti-forgery signature the site sends as x-csrf-signature. It sits in the page's own script data.
+// The anti-forgery signature the site sends as x-csrf-signature. It sits in the page's own script data, either as plain JSON
+// ("csrfSignature":"…") or, since 2026-11-24, as JSON inside a string with escaped quotes (\"csrf_signature\":\"…\").
 export function csrfFrom(html: string): string | null {
-  const found = html.match(/["']?csrf_?[sS]ignature["']?\s*[:=]\s*["']([^"']{10,})["']/);
+  const found = html.match(/csrf_?[sS]ignature\\*["']?\s*[:=]\s*\\*["']([^"'\\]{10,})\\*["']/);
   return found ? found[1] : null;
 }
 
@@ -43,18 +46,24 @@ async function csrfFor(session: PatreonWebSession): Promise<string> {
 }
 
 // One call to Patreon's site API as the signed-in creator. Returns the parsed JSON (or null for an empty answer).
-export async function webCall(method: string, route: string, body?: unknown, session: PatreonWebSession | null = readPatreonWeb()): Promise<any> {
+export async function webCall(method: string, route: string, body?: unknown, session: PatreonWebSession | null = readPatreonWeb(), publishes = false): Promise<any> {
   if (!session) throw new Error('Add your Patreon session cookie in Settings first.');
   const headers: Record<string, string> = { Cookie: session.cookie, 'User-Agent': BROWSER_UA, Accept: 'application/json' };
   if (method !== 'GET') {
     headers['x-csrf-signature'] = await csrfFor(session);
     if (body !== undefined) headers['Content-Type'] = 'application/vnd.api+json';
   }
-  const response = await fetch(SITE + route, { method, headers, body: body === undefined ? undefined : JSON.stringify(body), signal: AbortSignal.timeout(60_000) });
+  const send = () => fetch(SITE + route, { method, headers, body: body === undefined ? undefined : JSON.stringify(body), signal: AbortSignal.timeout(60_000) });
+  // only a read is ever tried again
+  const response = await (publishes ? sendFinal(send) : method === 'GET' ? readRetry(send) : send());
   if (response.status === 401 || response.status === 403) throw new Error(`Patreon refused ${method} ${route} (${response.status}). Your session cookie may have expired: paste it again.`);
   if (!response.ok) throw new Error(`Patreon refused ${method} ${route} (${response.status}): ${(await response.text()).slice(0, 300)}`);
-  const text = await response.text();
-  return text ? JSON.parse(text) : null;
+  try {
+    const text = await response.text();
+    return text ? JSON.parse(text) : null;
+  } catch (error) {
+    throw publishes ? new UnclearSend(`the answer could not be read (${(error as Error).message})`) : error;
+  }
 }
 
 // Saves the cookie only after Patreon shows a signed-in page for it, so a wrong paste is never stored.

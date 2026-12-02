@@ -1,6 +1,7 @@
 import * as fs from 'fs';
 import * as path from 'path';
 import { PostPackage } from '../outbox';
+import { sendFinal, UnclearSend } from '../unclearSend';
 import { fetchGankCategories, GankSession, hasGankSession, readCachedGank, requireSession, V1, V2 } from '../gank';
 import { readCachedRate } from '../rates';
 import { createBody, GankPlan, mediaItem, mimeFor, planGankPost } from './gankPlan';
@@ -12,7 +13,10 @@ import { createBody, GankPlan, mediaItem, mimeFor, planGankPost } from './gankPl
 //   GET  api-v2/media/<id>?public=true                                                    (Gank's record of the upload)
 //   POST api.ganknow.com/v1/posts { title, content, postMedia, accessType, userMemberships, postPrices?, postTags? }
 // The planning (audience, tiers, price in dollars, media checks) is in gankPlan.ts and tested. A scheduled post adds publishAt.
-export const gankReady = (): string | null => (hasGankSession() ? null : 'no login, add your Gank login in Settings');
+export const gankReady = (): string | null => {
+  if (!hasGankSession()) return 'no login, add your Gank login in Settings';
+  try { requireSession(); return null; } catch (error) { return (error as Error).message; } // an expired login shows in the preview
+};
 
 export function gankPlanFor(pkg: PostPackage): GankPlan {
   const summary = readCachedGank();
@@ -20,11 +24,12 @@ export function gankPlanFor(pkg: PostPackage): GankPlan {
   return planGankPost(pkg, { idrPerUsd: readCachedRate()?.idrPerUsd, tiers: summary.tiers });
 }
 
-async function call(session: GankSession, method: string, url: string, body?: unknown): Promise<any> {
-  const response = await fetch(url, { method, headers: { Authorization: session.token, ...(body === undefined ? {} : { 'Content-Type': 'application/json' }) }, body: body === undefined ? undefined : JSON.stringify(body), signal: AbortSignal.timeout(60_000) });
+async function call(session: GankSession, method: string, url: string, body?: unknown, publishes = false): Promise<any> {
+  const send = () => fetch(url, { method, headers: { Authorization: session.token, ...(body === undefined ? {} : { 'Content-Type': 'application/json' }) }, body: body === undefined ? undefined : JSON.stringify(body), signal: AbortSignal.timeout(60_000) });
+  const response = await (publishes ? sendFinal(send) : send());
   if (response.status === 401 || response.status === 403) throw new Error('Your Gank login expired. Connect Gank again.');
   if (!response.ok) throw new Error(`Gank refused ${method} ${new URL(url).pathname} (${response.status}): ${(await response.text()).slice(0, 200)}`);
-  return response.json();
+  return response.json().catch(error => { throw publishes ? new UnclearSend(`the answer could not be read (${error.message})`) : error; });
 }
 
 // shortcut: one PUT with the whole file in memory, fine for the 300 MB limit; chunked upload is not needed until a file fails here.
@@ -55,7 +60,7 @@ export async function publishToGank(pkg: PostPackage): Promise<string | void> {
     console.log(`  ganknow: uploading ${path.basename(file)} (${index + 1} of ${plan.files.length})`);
     media.push(await uploadFile(session, file, index));
   }
-  const created = await call(session, 'POST', `${V1}/v1/posts`, createBody(plan, activeTierIds, media, categories));
+  const created = await call(session, 'POST', `${V1}/v1/posts`, createBody(plan, activeTierIds, media, categories), true);
   const id = created?.data?.id ?? created?.id;
   if (id) console.log(`  ganknow: https://ganknow.com/post/${id}`);
   return id ? String(id) : undefined; // kept in published.json, so the library can tie this post to its Gank copy

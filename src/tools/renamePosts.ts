@@ -1,17 +1,18 @@
+import { contentDir } from '../hub/libraryLocation';
 import * as fs from 'fs';
 import * as path from 'path';
-import { writeFileAtomic } from './atomic';
-import { applyDateRenames, headingOf, planHumanRenames, postedOn } from './library';
+import { writeFileAtomic } from '../hub/atomic';
+import { applyDateRenames, headingOf, planHumanRenames, postedOn } from '../hub/library';
 
 // npm run rename-posts             shows what would be renamed and changes nothing
 // npm run rename-posts -- --apply  gives every folder in Content/posts and Content/products a readable name, "<date> <Title>" (see folderNames.ts)
 // Every run is added to data/folder-renames.json (planned first, then what was done), so it can be undone by renaming each "to" back to its "from".
 // Stop the dashboard first: Windows will not rename a folder whose files are open.
-const contentDir = path.join(__dirname, '..', '..', 'Content');
+const library = contentDir();
 const logFile = path.join(__dirname, '..', '..', 'data', 'folder-renames.json');
 const groups = [
-  { folder: path.join(contentDir, 'posts'), label: 'posts', describe: (meta: any) => ({ date: postedOn(meta), title: headingOf(meta) }) },
-  { folder: path.join(contentDir, 'products'), label: 'products', describe: (meta: any) => ({ date: meta.platforms?.gank?.createdAt || meta.createdAt || '', title: meta.platforms?.gank?.title || meta.title || '' }) }
+  { folder: path.join(library, 'posts'), label: 'posts', describe: (meta: any) => ({ date: postedOn(meta), title: headingOf(meta) }) },
+  { folder: path.join(library, 'products'), label: 'products', describe: (meta: any) => ({ date: meta.platforms?.gank?.createdAt || meta.createdAt || '', title: meta.platforms?.gank?.title || meta.title || '' }) }
 ];
 
 type Run = { at: string; planned: { from: string; to: string }[]; done: { from: string; to: string }[] };
@@ -30,8 +31,8 @@ for (const { folder, label, describe } of groups) {
   const { done, failed } = applyDateRenames(folder, plan);
   // a folder in Content/duplicates named for a renamed post follows it
   if (label === 'posts') for (const rename of done) {
-    const aside = path.join(contentDir, 'duplicates', rename.from);
-    if (fs.existsSync(aside) && !fs.existsSync(path.join(contentDir, 'duplicates', rename.to))) fs.renameSync(aside, path.join(contentDir, 'duplicates', rename.to));
+    const aside = path.join(library, 'duplicates', rename.from);
+    if (fs.existsSync(aside) && !fs.existsSync(path.join(library, 'duplicates', rename.to))) fs.renameSync(aside, path.join(library, 'duplicates', rename.to));
   }
   writeFileAtomic(logFile, JSON.stringify({ runs: [...earlier, { at, planned: plan, done }] }, null, 2));
   console.log(`Renamed ${done.length}, failed ${failed.length}. Log: data/folder-renames.json`);

@@ -25,7 +25,7 @@ export function postMessage(item: LibraryItem, postsDir: string): { embed: Disco
   const url = `https://ganknow.com/post/${item.gankId}`;
   return {
     embed: { title: `New Post: ${item.heading || item.title}`, url },
-    extras: { button: { label: 'View Post', url }, ...(item.visibility === 'public' && item.cover ? { image: path.join(postsDir, item.dir, item.cover) } : {}) }
+    extras: { button: { label: 'View Post', url }, ...((item.gankAudience?.visibility ?? item.visibility) === 'public' && item.cover ? { image: path.join(postsDir, item.dir, item.cover) } : {}) }
   };
 }
 

@@ -1,5 +1,5 @@
 import * as assert from 'assert';
-import { newDraftBody, patchBody, patreonCannotPost, patreonDoc, planPatreonPost } from './patreonPlan';
+import { keptPriceUsd, linePieces, newDraftBody, videoHere, patchBody, patreonCannotPost, patreonDoc, planPatreonPost } from './patreonPlan';
 import { cookieFrom, csrfFrom } from '../patreonWeb';
 import { PostPackage } from '../outbox';
 
@@ -49,6 +49,19 @@ assert.strictEqual(planPatreonPost({ ...base, visibility: 'ppv', price: 54000 },
 assert.throws(() => planPatreonPost({ ...base, visibility: 'ppv', price: 45000 }, audience), /exchange rate/);
 assert.throws(() => planPatreonPost({ ...base, visibility: 'ppv', price: 10 }, audience, 18000), /under one cent/);
 
+// collections: a post's categories become Patreon collections by name, and a missing one stops the post
+const withCollections = { ...audience, collections: [{ id: '501', title: 'Booties' }, { id: '502', title: 'Feet ' }] };
+const filed = planPatreonPost({ ...base, categories: ['feet', 'Booties'] }, withCollections);
+assert.deepStrictEqual(filed.collectionIds, ['502', '501']);
+assert.deepStrictEqual((patchBody(filed, '1', true, '70647699') as any).data.relationships.collections.data, [{ id: '502', type: 'collection' }, { id: '501', type: 'collection' }]);
+assert.deepStrictEqual((freeBody as any).data.relationships.collections.data, []); // no categories, no collections
+assert.throws(() => planPatreonPost({ ...base, categories: ['Armpits'] }, withCollections), /no collection called "Armpits".*Booties, Feet/);
+// a post with "Minipack" in its title is also in Photopack, once, whatever its categories say
+const withPhotopack = { ...withCollections, collections: [...withCollections.collections, { id: '503', title: 'Photopack' }] };
+assert.deepStrictEqual(planPatreonPost({ ...base, title: 'Minipack - Spicy Rover' }, withPhotopack).collectionIds, ['503']);
+assert.deepStrictEqual(planPatreonPost({ ...base, title: 'minipack: Feet', categories: ['Feet', 'photopack'] }, withPhotopack).collectionIds, ['502', '503']);
+assert.deepStrictEqual(planPatreonPost({ ...base, title: 'Plain post' }, withPhotopack).collectionIds, []);
+
 // what is not mapped is refused before anything is created
 assert.ok(patreonCannotPost({ ...base, media: ['a.mp4'] })); // video upload is not mapped
 assert.strictEqual(patreonCannotPost({ ...base, media: ['a.jpg', 'b.PNG'] }), null); // images are
@@ -65,10 +78,20 @@ assert.strictEqual(freeBody.meta.send_notifications, true);
 const doc = patreonDoc(free, '1');
 assert.strictEqual(doc.html, '<p>Hello</p><p></p><p>A &amp; B</p>');
 assert.strictEqual(JSON.parse(doc.json).content.length, 3);
+// a video post's link block: "Video Here:" and the link(s) on the next lines
+assert.strictEqual(videoHere(['https://turbo.cr/embed/a']), 'Video Here:\nhttps://turbo.cr/embed/a');
+assert.strictEqual(videoHere(['https://x/1', 'https://x/2']), 'Video Here:\nhttps://x/1\nhttps://x/2');
+assert.strictEqual(patreonDoc({ ...free, caption: videoHere(['https://turbo.cr/embed/a']) }, '1').html, '<p>Video Here:</p><p><a href="https://turbo.cr/embed/a">https://turbo.cr/embed/a</a></p>');
 // a product: the description is the free preview, the download link sits after the paywall
 const product = planPatreonPost({ ...base, caption: 'Preview', visibility: 'ppv', price: 1, paidText: 'Link: https://x' }, audience, 18000, 10);
 assert.deepStrictEqual(JSON.parse(patreonDoc(product, '1').json).content.map((node: any) => node.type), ['paragraph', 'paywallBreakpoint', 'paragraph']);
-assert.strictEqual(patreonDoc(product, '1').html, '<p>Preview</p><p>Link: https://x</p>');
+assert.strictEqual(patreonDoc(product, '1').html, '<p>Preview</p><p>Link: <a href="https://x">https://x</a></p>');
+// web addresses become clickable links, as the editor makes them (captured 2026-11-24); trailing punctuation stays outside the link
+assert.deepStrictEqual(linePieces('Get it: https://a.co/x?y=1&z=2.'), [{ text: 'Get it: ' }, { text: 'https://a.co/x?y=1&z=2', href: 'https://a.co/x?y=1&z=2' }, { text: '.' }]);
+assert.deepStrictEqual(linePieces('no link'), [{ text: 'no link' }]);
+const linked = patreonDoc({ ...free, caption: 'Watch https://turbo.cr/embed/abc' }, '1');
+assert.strictEqual(linked.html, '<p>Watch <a href="https://turbo.cr/embed/abc">https://turbo.cr/embed/abc</a></p>');
+assert.deepStrictEqual(JSON.parse(linked.json).content[0].content[1], { type: 'text', marks: [{ type: 'link', attrs: { href: 'https://turbo.cr/embed/abc', target: '_blank', auto: true } }], text: 'https://turbo.cr/embed/abc' });
 assert.strictEqual(planPatreonPost({ ...base, paidText: 'x' }, audience).paidText, undefined); // only a pay per view post has a paid part
 assert.strictEqual(patreonDoc({ ...free, caption: '<b>x</b>' }, '1').html, '<p>&lt;b&gt;x&lt;/b&gt;</p>');
 assert.deepStrictEqual(newDraftBody(), { data: { type: 'post', attributes: { post_type: 'text_only', post_visibility: 'public' } } });
@@ -79,5 +102,10 @@ assert.strictEqual(cookieFrom('Cookie: session_id=abc; other=1'), 'session_id=ab
 assert.strictEqual(cookieFrom('short'), null);
 assert.strictEqual(cookieFrom('a=b\nc=d'), null);
 assert.strictEqual(csrfFrom('window.x={"csrfSignature":"abc123DEF456xyz"}'), 'abc123DEF456xyz');
+assert.strictEqual(csrfFrom('"session":{\\"csrf_signature\\":\\"abc123DEF456xyz\\",\\"hashed_session_id\\":\\"x\\"}'), 'abc123DEF456xyz'); // the escaped form Patreon's page uses now
 assert.strictEqual(csrfFrom('<html>signed out</html>'), null);
+// an edit keeps the price Patreon has, unless the post brings its own
+assert.strictEqual(keptPriceUsd({ data: { attributes: { price_cents: 350 } } }, undefined), 3.5);
+assert.strictEqual(keptPriceUsd({ data: { attributes: { price_cents: 350 } } }, 4), 4);
+assert.strictEqual(keptPriceUsd({ data: { attributes: {} } }, undefined), undefined);
 console.log('patreonPlan tests passed');

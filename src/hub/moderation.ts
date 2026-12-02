@@ -28,7 +28,7 @@ async function deleteMemberMessages(guild: Guild, authorId: string, maxAgeMs?: n
           try { await candidate.delete(); deleted++; } catch { /* one message that cannot be deleted does not stop the rest */ }
         }
         const oldest = batch.last();
-        if (!oldest || batch.size < 100) break;
+        if (!oldest || batch.size < 100 || oldest.createdTimestamp < cutoff) break;
         before = oldest.id;
       }
     } catch { /* a channel the bot cannot read */ }
@@ -52,13 +52,13 @@ export async function moderate(message: Message, forbiddenIds: string[]): Promis
   try {
     if (action === 'ban') {
       if (!member.bannable) return `Could not ban ${tag}: the bot's role is not above theirs`;
-      const deleted = await deleteMemberMessages(message.guild, message.author.id);
-      await member.ban({ deleteMessageSeconds: 604_800, reason: 'Mentioned everyone or a user in a forbidden channel' });
+      await member.ban({ deleteMessageSeconds: 604_800, reason: 'Mentioned everyone or a user in a forbidden channel' }); // first: the search below takes a while
+      const deleted = await deleteMemberMessages(message.guild, message.author.id); // what is older than the week the ban clears
       return `Banned ${tag} for a mention in a forbidden channel, deleted ${deleted} messages`;
     }
     if (!member.moderatable) return `Could not time out ${tag}: the bot's role is not above theirs`;
+    await member.timeout(HOUR_MS, 'Chatted in a forbidden channel'); // first, so they cannot keep posting during the search
     const deleted = await deleteMemberMessages(message.guild, message.author.id, HOUR_MS);
-    await member.timeout(HOUR_MS, 'Chatted in a forbidden channel');
     return `Timed out ${tag} for an hour for chatting in a forbidden channel, deleted ${deleted} recent messages`;
   } catch (e) {
     return `Could not act on ${tag}: ${e instanceof Error ? e.message : 'failed'}`;

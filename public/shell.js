@@ -23,15 +23,18 @@ function renderLog(lines) {
 }
 
 // Home
-const itemWhen = item => item.state === 'scheduled' ? Object.values(item.platforms)[0].scheduledFor : item.state === 'draft' ? item.publishAt : null;
+const slotOf = item => Object.values(item.platforms).map(record => record.scheduledFor).find(Boolean); // the first platform may not be the scheduled one
+const unconfirmed = item => Object.values(item.platforms).some(record => record.pending);
+const itemWhen = item => item.state === 'scheduled' ? slotOf(item) : item.state === 'draft' ? item.publishAt : null;
 const when = value => new Date(value).toLocaleString([], { dateStyle: 'medium', timeStyle: 'short' });
 const queueRow = item => {
-	const record = Object.values(item.platforms)[0];
-	const time = item.state === 'scheduled' ? when(record.scheduledFor)
+	const record = Object.values(item.platforms).find(entry => !entry.pending);
+	const time = item.state === 'scheduled' ? when(slotOf(item))
 		: item.state === 'posted' ? when(record.at)
+		: unconfirmed(item) ? 'a send was not confirmed, check the platform'
 		: item.publishAt ? `wanted ${when(item.publishAt)}, not scheduled yet` : 'not sent';
 	const name = escapeHtml(item.name);
-	const actions = item.state === 'scheduled' ? '' : `<span class="actions">${item.state === 'draft' ? `<button class="link-button" type="button" data-post="${name}" title="Send this draft to Yapp">Post</button>` : ''}<button class="link-button" type="button" data-remove="${name}" title="Delete this post from the Outbox">Remove</button></span>`;
+	const actions = item.state === 'scheduled' ? '' : `<span class="actions">${item.state === 'draft' && !unconfirmed(item) ? `<button class="link-button" type="button" data-post="${name}" title="Send this draft to the platforms picked in the composer">Post</button>` : ''}<button class="link-button" type="button" data-remove="${name}" title="Delete this post from the Outbox">Remove</button></span>`;
 	const tone = { scheduled: ['Scheduled', 'accent'], draft: ['Draft', 'warn'], posted: ['Posted', 'plain'] }[item.state];
 	return `<div class="row"><span class="chip ${tone[1]}">${tone[0]}</span><span class="copy"><b class="mid">${midTitle(item.title)}</b><small>${escapeHtml(item.audience)}, ${escapeHtml(time)}</small></span>${actions}</div>`;
 };
@@ -84,8 +87,8 @@ const thumb = item => {
 	if (!item.cover) return '<span class="thumb empty-thumb" aria-hidden="true"></span>';
 	const src = `/media/${encodeURIComponent(item.dir)}/${encodeURIComponent(item.cover)}`;
 	const small = `${src}?w=112`; // a 112px copy for the 44px box
-	return /\.(mp4|mov|webm)$/i.test(item.cover)
-		? `<span class="thumb is-video" aria-hidden="true"><video src="${src}#t=0.1" preload="metadata" muted playsinline tabindex="-1"></video></span>`
+	return /\.(mp4|mov|m4v|mpg|webm)$/i.test(item.cover)
+		? `<span class="thumb is-video" aria-hidden="true"><img src="${small}" alt="" loading="lazy" decoding="async"></span>` // a still, not the video itself
 		: `<span class="thumb" aria-hidden="true"><img src="${small}" alt="" loading="lazy" decoding="async"></span>`;
 };
 // the narrow Home rows leave the year out for this year's posts ("Nov 16"); older posts keep it
@@ -124,6 +127,7 @@ async function openPost(dir) {
 	].filter(Boolean).map(text => `<span>${escapeHtml(text)}</span>`).join('');
 	const notices = `${item.differs.length ? `<p class="notice-line">The same post on Gank was uploaded differently: ${escapeHtml(item.differs.join('; '))}. What Gank has extra is saved next to it as gank-media.</p>` : ''}${item.needsReview ? '<p class="notice-line">This Gank post could be one of several saved posts, so it is saved on its own until you check.</p>' : ''}${item.removed ? `<p class="notice-line">Deleted on Yapp on ${escapeHtml(new Date(item.removed).toLocaleDateString([], { dateStyle: 'long' }))}. This copy is only in your backup.</p>` : ''}`;
 	$('#postDialogTitle').textContent = item.heading;
+	$('#postFolder').dataset.openDir = dir;
 	const creator = patreon.summary?.campaign; // the name and picture come from the Patreon page; without Patreon the row is just the date
 	$('#postAuthor').textContent = creator?.name || '';
 	$('#postAvatar').hidden = !creator?.name;
@@ -145,7 +149,7 @@ async function openPost(dir) {
 		caption.classList.remove('note');
 		const slides = post.files.map(file => {
 			const src = `/media/${encodeURIComponent(dir)}/${encodeURIComponent(file)}`;
-			return `<figure class="post-slide">${/\.(mp4|mov|webm)$/i.test(file) ? `<video src="${src}" controls preload="metadata" playsinline></video>` : `<img src="${src}?w=1200" alt="" decoding="async">`}</figure>`; // a 1200px copy: sharp at this size, and a fraction of the file
+			return `<figure class="post-slide">${/\.(mp4|mov|webm)$/i.test(file) ? `<video src="${src}?preview=1" poster="${src}?w=1200" controls preload="none" playsinline></video>` : `<img src="${src}?w=1200" alt="" decoding="async">`}</figure>`; // a 1200px copy: sharp at this size, and a fraction of the file
 		});
 		body.querySelector('.post-media').innerHTML = slides.length ? `<div class="post-gallery"><div class="post-strip">${slides.join('')}</div>${slides.length > 1 ? `<button type="button" class="gal-btn prev" data-gal="-1" aria-label="Previous picture"><span class="material-symbols-outlined" aria-hidden="true">chevron_left</span></button><button type="button" class="gal-btn next" data-gal="1" aria-label="Next picture"><span class="material-symbols-outlined" aria-hidden="true">chevron_right</span></button><span class="gal-count" aria-live="polite">1 / ${slides.length}</span>` : ''}</div>` : '';
 	} catch (error) {
@@ -242,6 +246,13 @@ uiTip.setAttribute('popover', 'manual'); // the top layer, so a hint over the co
 document.body.appendChild(uiTip);
 let tipFor = null;
 let tipTimer;
+// A hint that only repeats the text the element already shows is not needed, unless that text is cut off (checked at hover time,
+// so it follows the window size).
+function repeatsVisibleText(el, tip) {
+	const shown = el.textContent.replace(/\s+/g, ' ').trim();
+	if (!shown || shown !== tip.replace(/\s+/g, ' ').trim()) return false;
+	return el.scrollWidth <= el.clientWidth + 1 && el.scrollHeight <= el.clientHeight + 1;
+}
 function tipTarget(node) {
 	const el = node.closest?.('[title], [data-tip]');
 	if (!el) return null;
@@ -251,7 +262,7 @@ function tipTarget(node) {
 		el.removeAttribute('title');
 		if (title && !el.hasAttribute('aria-label') && !el.textContent.trim()) el.setAttribute('aria-label', title);
 	}
-	return el.dataset.tip ? el : null;
+	return el.dataset.tip && !repeatsVisibleText(el, el.dataset.tip) ? el : null;
 }
 function placeUiTip(x, y) {
 	const box = uiTip.getBoundingClientRect();

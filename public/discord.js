@@ -75,7 +75,7 @@ window.addEventListener('hashchange', () => { if (location.hash === '#discord' &
 // Welcome new members: the bot logs in and posts a picture when someone joins. The status poll supplies discord.welcome.
 function renderWelcome() {
 	const welcome = discord.welcome || {};
-	$('#welcomeChip').textContent = !welcome.on ? 'Off' : welcome.ready ? 'On' : welcome.running ? 'Connecting' : 'Not running';
+	$('#welcomeChip').textContent = !welcome.on ? 'Off' : welcome.error ? 'Problem' : welcome.ready ? 'On' : welcome.running ? 'Connecting' : 'Not running';
 	$('#welcomeChip').className = `chip ${welcome.on && welcome.ready ? 'good' : welcome.error ? 'warn' : 'plain'}`;
 	$('#welcomeToggle').textContent = welcome.on ? 'Turn off' : 'Turn on';
 	$('#welcomeToggle').classList.toggle('primary', !welcome.on);

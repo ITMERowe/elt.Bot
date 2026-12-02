@@ -14,5 +14,6 @@ const open = postMessage(item('a', '2026-01-01'), '/posts');
 assert.strictEqual(open.embed.title, 'New Post: a');
 assert.strictEqual(open.embed.url, 'https://ganknow.com/post/ga');
 assert.ok(open.extras.image?.replace(/\\/g, '/').endsWith('/posts/a/media-1.jpg'));
+assert.strictEqual(postMessage(item('a', '2026-01-01', { gankAudience: { visibility: 'members', tiers: [], price: null } }), '/posts').extras.image, undefined); // public on Yapp, locked on Gank
 for (const visibility of ['members', 'ppv'] as const) assert.strictEqual(postMessage(item('a', '2026-01-01', { visibility }), '/posts').extras.image, undefined); // paid pictures never go out
 console.log('announce tests passed');

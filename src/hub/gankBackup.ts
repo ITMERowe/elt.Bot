@@ -1,8 +1,9 @@
-import * as crypto from 'crypto';
 import * as fs from 'fs';
 import { writeFileAtomic } from './atomic';
 import * as path from 'path';
 import type { Download } from './backup';
+import { savedFile } from './library';
+import { sameBytes } from './sameBytes';
 import { limited } from './gank';
 import { takenNames, uniqueName } from './folderNames';
 import { ensurePlatforms, gankIdOf, gankRecord, GankPost, LocalPost, missingSizes, normalizeGankPost, planMatches } from './merge';
@@ -28,16 +29,6 @@ export interface GankBackupDeps {
 
 const readJson = (file: string): any => { try { return JSON.parse(fs.readFileSync(file, 'utf8')); } catch { return null; } };
 const sizeOfFile = (file: string): number | undefined => { try { return fs.statSync(file).size; } catch { return undefined; } };
-
-// The same picture saved twice is the same bytes. Sizes are compared first, so most files are never read.
-function sameBytes(file: string, others: string[]): boolean {
-  const size = sizeOfFile(file);
-  const candidates = size ? others.filter(other => other !== file && sizeOfFile(other) === size) : [];
-  if (!candidates.length) return false;
-  const hash = (name: string) => crypto.createHash('sha256').update(fs.readFileSync(name)).digest('hex');
-  const mine = hash(file);
-  return candidates.some(other => hash(other) === mine);
-}
 // "gank-media-3.jpg" is the third file of the Gank post, index 2 (NaN for any other name)
 const indexOfName = (name: string): number => Number(/^gank-media-(\d+)/.exec(name)?.[1]) - 1;
 
@@ -72,7 +63,8 @@ export async function backupGank(postsDir: string, deps: GankBackupDeps, progres
       if (only && !only.includes(i)) continue;
       const name = `${prefix}-${i + 1}${deps.extensionOf(media.url)}`;
       const dest = path.join(postsDir, dir, name);
-      if (fs.existsSync(dest) && fs.statSync(dest).size > 0) { names.push(name); continue; } // already saved
+      const saved = savedFile(path.join(postsDir, dir), name, metas.get(dir)?.files ?? []);
+      if (saved) { names.push(saved); continue; } // already saved, perhaps under another extension
       try {
         await deps.download(media.url, dest);
         // a file we just downloaded that is the same bytes as a picture the post already has is not kept (the sizes were unknown, so it looked new)
@@ -112,6 +104,17 @@ export async function backupGank(postsDir: string, deps: GankBackupDeps, progres
   const plan = planMatches(locals, fresh);
   const byId = new Map(posts.map(post => [post.id, post]));
 
+  const weigh = (dir: string, meta: any) => {
+    const sizes = (Array.isArray(meta.files) ? meta.files as string[] : []).map(name => sizeOfFile(path.join(postsDir, dir, name)) ?? 0).filter(size => size > 0);
+    return { count: sizes.length, bytes: sizes.reduce((sum, size) => sum + size, 0) };
+  };
+  // a folder that another one replaces is moved to Content/merged, never deleted
+  const moveAside = (dir: string): void => {
+    const aside = path.join(path.dirname(postsDir), 'merged');
+    fs.mkdirSync(aside, { recursive: true });
+    if (!fs.existsSync(path.join(aside, dir))) fs.renameSync(path.join(postsDir, dir), path.join(aside, dir));
+  };
+
   // posts already saved from Gank: refresh the record, fetch files that are missing
   const mergedNow = new Set(plan.matched.map(pair => pair.gank));
   for (const post of posts) {
@@ -134,6 +137,25 @@ export async function backupGank(postsDir: string, deps: GankBackupDeps, progres
     if (shouldStop()) return;
     const post = byId.get(gank)!;
     const meta = ensurePlatforms(metas.get(local));
+    const own = knownGank.get(post.id);
+    if (own && own !== local) {
+      const kept = metas.get(own);
+      // Ours stays when it has every file the new match has and at least as much in them. Gank serves originals and many older
+      // Yapp copies are small, so a saved Gank copy must not give way to them.
+      if (kept && weigh(own, kept).count >= weigh(local, meta).count && weigh(own, kept).bytes >= weigh(local, meta).bytes) {
+        const turbo = { ...meta.turbo, ...kept.turbo };
+        const joined: any = { ...kept, ...meta, files: kept.files, platforms: { ...kept.platforms, ...meta.platforms, gank: gankRecord(post, null, differs) } };
+        if (Object.keys(turbo).length) joined.turbo = turbo;
+        delete joined.needsReview;
+        writeMeta(own, joined);
+        moveAside(local);
+        progress.matched++;
+        progress.done++;
+        continue;
+      }
+      // the saved post is the better one: it takes over what only the copy knew
+      if (kept?.platforms?.patreon && !meta.platforms.patreon) meta.platforms.patreon = kept.platforms.patreon;
+    }
     const missing = missingSizes(post.media.length, locals.find(item => item.dir === local)?.sizes, post.sizes); // only files the saved post does not have
     const fetched = missing.length ? await fetchFiles(local, post, 'gank-media', missing, savedMedia(local, meta)) : [];
     const extra = fetched.length ? fetched : null;
@@ -141,12 +163,7 @@ export async function backupGank(postsDir: string, deps: GankBackupDeps, progres
     delete meta.needsReview;
     writeMeta(local, meta);
     // a copy saved on its own earlier is now part of this post: moved aside, not deleted
-    const own = knownGank.get(post.id);
-    if (own && own !== local) {
-      const aside = path.join(path.dirname(postsDir), 'merged');
-      fs.mkdirSync(aside, { recursive: true });
-      if (!fs.existsSync(path.join(aside, own))) fs.renameSync(path.join(postsDir, own), path.join(aside, own));
-    }
+    if (own && own !== local) moveAside(own);
     progress.matched++;
     progress.done++;
   }
@@ -163,8 +180,8 @@ export async function backupGank(postsDir: string, deps: GankBackupDeps, progres
     const files = await fetchFiles(dir, post, 'media');
     const meta: any = { id: post.id, title, type: post.publishAt && new Date(post.publishAt) > now ? 'scheduled' : 'published', visibility: post.audience, tiers: post.tiers, price: post.price, currency: 'USD', createdAt: post.createdAt, scheduledAt: post.publishAt, pinned: post.pinned, sales: null, revenue: null, files, platforms: { gank: gankRecord(post, null) } };
     if (candidates) meta.needsReview = { reason: 'could be one of these saved posts', candidates };
+    writeFileAtomic(path.join(postsDir, dir, 'post.md'), `# ${title}\n\n${audience(post)}\n\n${post.content}\n`);
     writeMeta(dir, meta);
-    fs.writeFileSync(path.join(postsDir, dir, 'post.md'), `# ${title}\n\n${audience(post)}\n\n${post.content}\n`, 'utf8');
     progress[candidates ? 'review' : 'added']++;
     progress.done++;
   }

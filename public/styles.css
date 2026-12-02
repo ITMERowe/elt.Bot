@@ -285,8 +285,88 @@ a {
   font-weight: 650;
   letter-spacing: -0.015em;
 }
-.page-head #newPost {
+.page-head .notif-wrap {
   margin-left: auto;
+}
+#notifButton {
+  position: relative;
+}
+.notif-count {
+  position: absolute;
+  top: -6px;
+  right: -6px;
+  min-width: 16px;
+  height: 16px;
+  padding: 0 4px;
+  display: grid;
+  place-items: center;
+  border-radius: 8px;
+  background: var(--warn);
+  color: var(--bg);
+  font-size: 11px;
+  font-weight: 700;
+  line-height: 1;
+}
+.notif-count[hidden] {
+  display: none;
+}
+.notif-pop {
+  position: fixed; /* placed under the bell in setNotifPop, so the header cannot clip it */
+  z-index: 6;
+  width: 340px;
+  max-width: calc(100vw - 16px);
+  padding: 8px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: var(--surface);
+  box-shadow: 0 8px 24px #00000026;
+}
+.notif-pop[hidden] {
+  display: none;
+}
+.notif-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 4px 6px 8px;
+  font-size: 14px;
+}
+.notif-list {
+  display: grid;
+  gap: 2px;
+  max-height: 360px;
+  overflow: auto;
+}
+.notif-item {
+  display: grid;
+  gap: 2px;
+  padding: 8px 6px;
+  border-radius: 8px;
+  color: var(--ink);
+  font-size: 13px;
+  text-decoration: none;
+}
+.notif-item:hover {
+  background: var(--warn-soft);
+}
+.notif-item b {
+  font-weight: 600;
+}
+.notif-item span.warn {
+  color: var(--warn);
+}
+.notif-item span.info,
+.notif-item small {
+  color: var(--muted);
+}
+.notif-item small {
+  font-size: 12px;
+}
+.notif-empty {
+  margin: 0;
+  padding: 12px 6px;
+  color: var(--muted);
+  font-size: 13px;
 }
 .views {
   min-width: 0;
@@ -1365,6 +1445,10 @@ button.chip {
   gap: 12px;
 }
 .set-intro h2 {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 24px;
   margin: 0 0 4px;
   font-size: 15px;
   font-weight: 600;
@@ -2168,11 +2252,53 @@ input[type="number"] {
   box-shadow: 0 8px 24px #00000033;
   font-size: 13px;
 }
-.toast.error {
-  border-color: var(--pink);
+#toastIcon {
+  flex: none;
+  color: var(--good); /* a leading icon says what kind of message it is; the text stays plain */
+  font-size: 20px;
 }
-.toast.error #toastText {
+.toast.error #toastIcon {
   color: var(--bad);
+}
+.toast #toastText {
+  color: var(--ink);
+}
+.toast .icon-button {
+  border: 0;
+  background: none;
+  color: var(--muted);
+}
+.toast .icon-button:hover {
+  color: var(--ink);
+}
+.toast:not([hidden]) {
+  animation: toast-in 0.55s cubic-bezier(0.25, 0.8, 0.35, 1); /* rises from the corner with a bounce: past its spot, a small dip, then settled */
+}
+.toast.leaving {
+  animation: toast-out 0.18s ease-in forwards;
+}
+@keyframes toast-in {
+  0% {
+    opacity: 0;
+    transform: translateY(28px) scale(0.94);
+  }
+  55% {
+    opacity: 1;
+    transform: translateY(-8px) scale(1.02);
+  }
+  75% {
+    transform: translateY(3px) scale(0.995);
+  }
+  100% {
+    opacity: 1;
+    transform: none;
+  }
+}
+@keyframes toast-out {
+  to {
+    opacity: 0;
+    transform: translateY(8px);
+  }
 }
 
 /* Activity: always dark, newest line at the bottom, older lines clip off the top. */
@@ -2762,12 +2888,20 @@ textarea,
   }
 }
 
+/* Motion follows the system's "reduce motion" unless Settings > Appearance says always on (data-motion="on") or off (data-motion="off") */
 @media (prefers-reduced-motion: reduce) {
-  *,
-  *::before,
-  *::after {
+  html:not([data-motion="on"]) *,
+  html:not([data-motion="on"]) *::before,
+  html:not([data-motion="on"]) *::after {
     transition: none !important;
+    animation: none !important;
   }
+}
+html[data-motion="off"] *,
+html[data-motion="off"] *::before,
+html[data-motion="off"] *::after {
+  transition: none !important;
+  animation: none !important;
 }
 
 /* Composer: the title, the caption and the pictures are three separate boxes, not one card */
@@ -3162,3 +3296,125 @@ textarea,
 #view-discord.connected #discordBotGroup {
   order: 2;
 }
+
+/* Theme switch (from the spc-dashboard repo): the new theme grows as a circle from the toggle (to light), or the old one shrinks into it (to dark). */
+html.theme-fade,
+html.theme-fade *,
+html.theme-fade *::before,
+html.theme-fade *::after {
+  transition-property: background-color, border-color, color, fill, stroke, box-shadow !important;
+  transition-duration: 280ms !important;
+  transition-timing-function: cubic-bezier(0.22, 1, 0.36, 1) !important; /* the fallback for a browser without view transitions */
+}
+html.theme-capture,
+html.theme-capture *,
+html.theme-capture *::before,
+html.theme-capture *::after {
+  transition: none !important; /* the two snapshots are what animates, not the colours underneath */
+}
+html[data-theme-transition]::view-transition-group(root),
+html[data-theme-transition]::view-transition-image-pair(root),
+html[data-theme-transition]::view-transition-old(root),
+html[data-theme-transition]::view-transition-new(root) {
+  animation: none;
+  mix-blend-mode: normal;
+}
+html[data-theme-transition="to-dark"]::view-transition-new(root),
+html[data-theme-transition="to-light"]::view-transition-old(root) {
+  z-index: 1;
+}
+html[data-theme-transition="to-dark"]::view-transition-old(root) {
+  z-index: 2;
+  animation: theme-circle-shrink 520ms cubic-bezier(0, 0.5, 0.3, 1) both;
+}
+html[data-theme-transition="to-light"]::view-transition-new(root) {
+  z-index: 2;
+  animation: theme-circle-grow 520ms cubic-bezier(0.7, 0, 1, 0.5) both;
+}
+@keyframes theme-circle-grow {
+  from {
+    clip-path: circle(0 at var(--theme-x) var(--theme-y));
+  }
+  to {
+    clip-path: circle(var(--theme-radius) at var(--theme-x) var(--theme-y));
+  }
+}
+@keyframes theme-circle-shrink {
+  from {
+    clip-path: circle(var(--theme-radius) at var(--theme-x) var(--theme-y));
+  }
+  to {
+    clip-path: circle(0 at var(--theme-x) var(--theme-y));
+  }
+}
+
+/* Settings page, wide screens. The account cards sit two across with Appearance and Backup side by side under them; the page is capped so a
+   card stays a readable width on any monitor. Each card reads head (mark, name, status), body (fields) and foot (buttons, under the fields with a
+   hairline above, hidden when every button in it is hidden). The card being edited gets the accent border. Narrower windows keep the single list. */
+@media (min-width: 1101px) {
+  #view-settings:not([hidden]) {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 532px));
+    align-content: start;
+    gap: 28px 16px;
+  }
+  #view-settings .set-group {
+    min-width: 0;
+    align-content: start;
+  }
+  #view-settings .set-group:first-child {
+    grid-column: 1 / -1;
+  }
+  #view-settings .set-list {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    align-items: start; /* a card keeps its own height: a one-field card is not stretched to match a tall neighbour */
+    gap: 16px;
+    border: 0;
+    background: none;
+  }
+  #view-settings .set-group:first-child .set-list {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  #view-settings .set-row {
+    grid-template-columns: 36px minmax(0, 1fr);
+    grid-template-rows: 1fr auto;
+    border: 1px solid var(--line);
+    border-radius: 12px;
+    background: var(--surface);
+    transition: border-color 0.15s;
+  }
+  #view-settings .set-row + .set-row {
+    border-top: 1px solid var(--line);
+  }
+  #view-settings .set-row:focus-within {
+    border-color: var(--accent);
+  }
+  #view-settings .set-actions {
+    grid-column: 1 / -1;
+    grid-row: 2;
+    flex-direction: row;
+    flex-wrap: wrap;
+    min-width: 0;
+    margin-top: 4px;
+    padding-top: 12px;
+    border-top: 1px solid var(--line);
+  }
+  #view-settings .set-actions:not(:has(> :not([hidden]))) {
+    display: none;
+  }
+  #view-settings .set-actions .button {
+    width: auto;
+  }
+}
+
+/* A notification with something to do: its buttons sit under the text, outside the link. */
+.notif-entry .notif-item { border-bottom: 0; }
+.notif-actions { display: flex; gap: 16px; padding: 0 12px 8px; border-bottom: 1px solid var(--line); }
+.refresh-line { display: flex; flex-wrap: wrap; align-items: baseline; gap: 8px; }
+
+.library-line .mono { display: inline-block; max-width: 100%; overflow-wrap: anywhere; }
+.post-folder { justify-self: start; align-self: flex-start; margin-top: 8px; }
+.thumb.is-video img { width: 100%; height: 100%; object-fit: cover; }
+/* an "info" notification's text is plain text, not the round hint icon that shares the class name */
+.notif-item span.info { display: block; width: auto; height: auto; margin: 0; font: inherit; font-size: 12px; text-align: left; cursor: inherit; }

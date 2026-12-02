@@ -2,7 +2,7 @@ import * as assert from 'assert';
 import * as fs from 'fs';
 import * as os from 'os';
 import * as path from 'path';
-import { applyDateRenames, listLibrary, movePostsIntoFolder, planDateRenames, stampPostDates, moveRemovedPosts, readPost } from './library';
+import { applyDateRenames, listLibrary, movePostsIntoFolder, planDateRenames, stampPostDates, moveRemovedPosts, readPost, fullSizeFiles, savedFile } from './library';
 
 const root = fs.mkdtempSync(path.join(os.tmpdir(), 'library-'));
 const add = (dir: string, meta: object | string) => {
@@ -42,6 +42,25 @@ fs.writeFileSync(path.join(root, '2026-11-17-new', 'post.md'), '# New members\n\
 fs.writeFileSync(path.join(root, '2026-11-17-new', 'media-2.jpg'), 'x');
 assert.deepStrictEqual(readPost(root, '2026-11-17-new'), { caption: 'First line\n\nSecond paragraph', files: ['media-2.jpg'] }); // media-1.mp4 is listed but missing
 assert.deepStrictEqual(readPost(root, '2026-11-01-old'), { caption: '', files: [] });
+// the small copy is listed, the full size one sits beside it: the full size one is picked; videos and lone pictures stay as listed
+fs.writeFileSync(path.join(root, '2026-11-17-new', 'media-2.jpeg'), 'xx');
+fs.writeFileSync(path.join(root, '2026-11-17-new', 'media-2.jpg'), 'x'.repeat(500));
+fs.writeFileSync(path.join(root, '2026-11-17-new', 'media-1.mp4'), 'v');
+assert.deepStrictEqual(fullSizeFiles(path.join(root, '2026-11-17-new'), ['media-1.mp4', 'media-2.jpeg']), ['media-1.mp4', 'media-2.jpg']);
+assert.deepStrictEqual(fullSizeFiles(path.join(root, '2026-11-17-new'), ['media-2.jpg']), ['media-2.jpg']);
+// a "same number" sibling that is byte for byte another number's file is not that picture
+const swapped = fs.mkdtempSync(path.join(os.tmpdir(), 'swapped-'));
+const bytes = (name: string, size: number, fill: string) => fs.writeFileSync(path.join(swapped, name), fill.repeat(size));
+bytes('media-1.jpeg', 10, 'a'); bytes('media-6.jpeg', 900, 'f'); bytes('media-1.jpg', 900, 'f');
+assert.deepStrictEqual(fullSizeFiles(swapped, ['media-1.jpeg', 'media-6.jpeg']), ['media-1.jpeg', 'media-6.jpeg']);
+// already saved under another extension: that file is used, so nothing is downloaded over or beside it
+bytes('media-2.jpg', 900, 'b'); bytes('media-3.mp4', 5, 'v'); bytes('media-4.jpg', 0, 'x');
+assert.strictEqual(savedFile(swapped, 'media-2.jpeg'), 'media-2.jpg');
+assert.strictEqual(savedFile(swapped, 'media-2.mp4'), null); // a video is not saved because a picture is
+assert.strictEqual(savedFile(swapped, 'media-3.jpeg'), null);
+assert.strictEqual(savedFile(swapped, 'media-4.jpg'), null); // an empty file is not saved
+assert.strictEqual(savedFile(swapped, 'media-5.jpg'), null);
+fs.rmSync(swapped, { recursive: true });
 assert.strictEqual(readPost(root, 'broken'), null);
 assert.strictEqual(readPost(root, 'no-meta'), null);
 
@@ -59,6 +78,10 @@ assert.ok(fs.existsSync(path.join(content, '2026-11-01-old'))); // not overwritt
 assert.ok(fs.existsSync(path.join(content, '001-first-backup')));
 assert.ok(fs.existsSync(path.join(content, 'products', '2026-10-01-thing', 'meta.json')));
 assert.strictEqual(movePostsIntoFolder(content), 0); // nothing left to move
+// an unzipped copy of a post that was renamed since is not moved in as a second post
+put('2026-11-17-same-post-old-name', { id: 'dup-1' });
+put('posts/2026-11-17 Renamed', { id: 'dup-1' });
+assert.strictEqual(movePostsIntoFolder(content), 0);
 assert.strictEqual(movePostsIntoFolder(path.join(content, 'missing')), 0);
 fs.rmSync(content, { recursive: true });
 

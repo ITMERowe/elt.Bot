@@ -7,6 +7,7 @@ const VIEWS = { home: 'Home', posts: 'Posts', products: 'Products', schedule: 'S
 
 let lastLog = '';
 let yappReady = false;
+let yappExpired = false;
 // Which platforms Home and Members show: three pills in the page header, all on by default, at least one stays on (Patreon alone is allowed). With
 // both on, Gank's dollars are added to Yapp's rupiah at the latest exchange rate (an estimate).
 let shown = { yapp: true, gank: true };
@@ -19,6 +20,9 @@ const mode = () => { const g = shown.gank && gank.ready; if (!shown.yapp && !g) 
 let rate = null; // dollars to rupiah: { idrPerUsd, fetchedAt }
 let gank = { ready: false, refreshing: false, error: '', summary: null };
 let patreon = { ready: false, refreshing: false, error: '', summary: null };
+let turbo = { ready: false };
+let moderation = { checking: false, error: '', checkedAt: null, flagged: [] };
+let notifications = [];
 const usd = amount => `$${amount.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
 let analytics = { refreshing: false, error: '', fetchedAt: null, allTime: null, last30: null, months: [] };
 let tierNames = [];

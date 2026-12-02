@@ -2,7 +2,7 @@ import * as assert from 'assert';
 import * as fs from 'fs';
 import * as os from 'os';
 import * as path from 'path';
-import { listQueue, queueState, readPublished } from './queue';
+import { listQueue, queueState, readPublished, resolvePending } from './queue';
 
 const now = new Date('2026-12-01T12:00:00Z');
 const later = '2026-12-02T12:00:00.000Z';
@@ -12,6 +12,14 @@ assert.strictEqual(queueState(undefined, now), 'draft');
 assert.strictEqual(queueState({ yapp: { at: earlier } }, now), 'posted');
 assert.strictEqual(queueState({ yapp: { at: earlier, scheduledFor: later } }, now), 'scheduled');
 assert.strictEqual(queueState({ yapp: { at: earlier, scheduledFor: earlier } }, now), 'posted'); // its time has passed
+assert.strictEqual(queueState({ yapp: { at: earlier, pending: true } }, now), 'draft'); // never confirmed
+assert.strictEqual(queueState({ yapp: { at: earlier, pending: true }, ganknow: { at: earlier, scheduledFor: later } }, now), 'scheduled');
+// settling an unconfirmed send
+const unsure = { a: { yapp: { at: earlier, pending: true }, patreon: { at: earlier } }, b: { yapp: { at: earlier, pending: true } } };
+assert.deepStrictEqual(resolvePending(unsure, 'a', 'yapp', true).a, { patreon: { at: earlier }, yapp: { at: earlier } });
+assert.deepStrictEqual(resolvePending(unsure, 'a', 'yapp', false).a, { patreon: { at: earlier } });
+assert.deepStrictEqual(Object.keys(resolvePending(unsure, 'b', 'yapp', false)), ['a']);
+assert.throws(() => resolvePending(unsure, 'a', 'patreon', false), /no unconfirmed send/); // a confirmed post cannot be wiped this way
 
 const outbox = fs.mkdtempSync(path.join(os.tmpdir(), 'queue-'));
 const makePost = (name: string, settings: object, caption = name) => {

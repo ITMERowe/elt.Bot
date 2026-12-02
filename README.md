@@ -31,15 +31,32 @@ The Yapp, Gank and Patreon pills at the top of Home, Members and Products show o
 
 ## Connect the platforms
 
-- **Yapp**: **Connect Yapp** opens a Yapp window; sign in with your email and it closes by itself. Google refuses sign-in inside that window, so Settings has a fallback (a script you run in your own browser, then upload the `yapp.json` it saves).
-- **Gank**: **Connect Gank** does the same with a Gank window, with the same Google fallback (`gank.json`). See `docs/gank-knowledge.md`.
-- **Patreon**: two things in Settings. The Creator's Access Token (patreon.com/portal) lets the app read your tiers and patrons. The `session_id` cookie from your browser's cookies for patreon.com lets it post; it expires, so paste it again when posting stops working. See `docs/patreon-knowledge.md`.
+- **Yapp, Gank, Patreon posting and turbo.cr**: sign in with your normal browser (Firefox, Chrome or Edge; Google sign-in works there), then press **Connect Yapp**, **Connect Gank**, **Connect Patreon** or **Connect turbo.cr** in the **ELT Bot Connect** add-on (`addon/`, see below). The dashboard must be running on its default port. Settings > **Other ways to connect** keeps the email sign-in window and the session-script upload. See `docs/gank-knowledge.md`.
+- **Patreon**: two things in Settings. The Creator's Access Token (patreon.com/portal) lets the app read your tiers and patrons. To let it post, press **Connect Patreon** in the add-on (or paste the `session_id` cookie in Settings); it expires, so connect again when posting stops working. See `docs/patreon-knowledge.md`.
 
 Sessions stay in `data/sessions` on this computer.
 
+## The library folder
+
+Backups are saved in `Content/` unless you choose another folder (Settings > Backup > **Change folder…**), for example on another drive. An empty folder gets a checked copy of your library, and the old one is left for you to delete. A folder that already holds a library is used as it is. If that drive is missing, backups stay off. **Open folder** shows the library in Explorer; a post's own **Open folder** button is at the bottom of its preview.
+
+The dashboard shows smaller pictures, and a smaller copy of each video (made the first time you play it, with the FFmpeg that comes with the app; until it is ready the original plays). These copies are kept in `data/` on this computer. Posting always sends the originals. FFmpeg is GPL software: if you hand the app to others with it included, you must follow that licence.
+
+### Install the add-on
+
+The add-on reads a login only when you press its button, and sends it only to `127.0.0.1`.
+
+**Where to get it:** the add-on lives on its own branch, [`addon`](https://github.com/ITMERowe/elt.Bot/tree/addon), which holds only the add-on. Download it with **Code > Download ZIP** on that branch (or `git clone -b addon https://github.com/ITMERowe/elt.Bot.git`), unzip it, and follow the steps below.
+
+The same `addon/` folder works in Firefox (127 or newer), Chrome and Edge.
+
+- **Chrome or Edge:** open `chrome://extensions` or `edge://extensions`, turn on **Developer mode**, choose **Load unpacked** and pick the `addon` folder. It stays while the folder stays. For people who should not need Developer mode, publish it in the Chrome Web Store or Edge Add-ons (store review, an account and store images are required).
+- **To try it in Firefox:** open `about:debugging#/runtime/this-firefox`, choose **Load Temporary Add-on** and pick `addon/manifest.json`. Firefox removes it when you close the browser.
+- **To keep it in Firefox, or give it to someone else:** Firefox only keeps add-ons that Mozilla has signed. Zip the files inside `addon/` (not the folder itself), submit the zip at addons.mozilla.org as **On your own** (unlisted, free, needs a Mozilla account), and download the signed `.xpi`. Whoever uses it opens that file in Firefox and chooses **Add**.
+
 ## Post
 
-Choose **New post**. Write a title and, if you want, a caption. Yapp posts the title only; Gank and Patreon show both. Add photos or videos, pick Members only (tick the tiers), Pay per view (a rupiah price for Yapp and a dollar price for Gank and Patreon; type one and the other fills in at today's rate) or Public, choose the platforms under **Post to**, and Now or a time. **Preview** posts nothing. **Publish** sends it at once and the sheet stays open until it is done. Your title, caption and prices are kept as a draft in the browser while you type.
+Choose **New post**. Write a title and, if you want, a caption. Yapp has one text, so it gets the title, a blank line and the caption; Gank and Patreon show them apart. Add photos or videos, pick Members only (tick the tiers), Pay per view (a rupiah price for Yapp and a dollar price for Gank and Patreon; type one and the other fills in at today's rate) or Public, choose the platforms under **Post to**, and Now or a time. **Preview** posts nothing. **Publish** sends it at once and the sheet stays open until it is done. Your title, caption and prices are kept as a draft in the browser while you type.
 
 Limits: Patreon takes pictures and text only (no video, no schedule) and a tier always includes the tiers above it. Yapp publishes scheduled posts itself, even if this app is closed. Gank categories (several allowed) show when Gank is a target.
 
@@ -61,14 +78,21 @@ Tools > Discord brings back the old bot's features. Paste the bot token and the 
 
 ## Patreon back-fill scripts
 
-For copying saved posts and products to Patreon (they post for real, oldest first, with notifications off, and remember what is done): `npx ts-node src/hub/patreonBackfill.ts [count]`, `patreonProducts.ts [count]`, and `patreonReplace.ts` to put the full-size pictures on posts already made. Start with a count of 1 and check the result on Patreon.
+For copying saved posts and products to Patreon (oldest first, with notifications off, remembering what is done): `npx ts-node src/tools/patreonBackfill.ts [count|all] [--live]` (posts and products together; without `--live` it only prints what it would do). `patreonReplace.ts [folder]` puts the full-size pictures on posts already made; it edits them for real. Start with a count of 1 and check the result on Patreon.
+
+Fixes for posts already on Patreon, each skipping any post Patreon suspended or you deleted: `patreonLinkify.ts [id | --videos]` saves posts again from the saved data (captions, clickable links, collections), `patreonVideoThumbs.ts [folder]` gives video posts their thumbnail and the Videos collection, and `patreonBlurred.ts <folder>` re-saves a suspended post with blurred pictures and a Google Drive link (links in `data/drive-links.json`). Videos go to turbo.cr (Settings > turbo.cr) and the post carries the link.
+
+## Yapp and Gank back-fill
+
+For copying saved posts to the platform that does not have them: `npx ts-node src/tools/backfill.ts yapp [count]` posts the ones only on Gank to Yapp, and `backfill.ts gank [count]` posts the ones only on Yapp to Gank. It is a dry run that only prints what it would post; add `--live` to post for real, oldest first. A post deleted on a platform on purpose is not posted back. Prices are converted at the saved rate (nearest 1,000 rupiah, or cents), members posts need a tier with the same name on the other platform (otherwise they are skipped with the reason), and Yapp gets one text, the title, a blank line and the caption (or the title alone). Done posts are remembered in `data/backfill-<yapp|gank>.json`; run Back up now afterwards so the library shows them. Start with a count of 1 and check the result.
 
 ## Layout
 
 | Path | What |
 | --- | --- |
 | `src/guiServer.ts` | Dashboard server |
-| `src/hub/` | Post package format, queue, library, publishers (Yapp, Gank, Patreon), backups, Patreon scripts, the Discord bot (`discord.ts`, `announce.ts`, `discordBot.ts`, `moderation.ts`, `welcomeBanner.ts`) |
+| `src/hub/` | The library code: post package format, queue, library, publishers (Yapp, Gank, Patreon in `publishers/`), backups, turbo.cr (`turbo.ts`), the notification bell (`notifications.ts`, `patreonModeration.ts`), the Discord bot (`discord.ts`, `announce.ts`, `discordBot.ts`, `moderation.ts`, `welcomeBanner.ts`), and its tests (`*.test.ts`) |
+| `src/tools/` | Command-line scripts you run by hand: the Patreon copy and fix scripts (`patreonBackfill.ts`, `patreonReplace.ts`, `patreonLinkify.ts`, `patreonVideoThumbs.ts`, `patreonBlurred.ts`), the Yapp and Gank back-fill (`backfill.ts`), `upgradePictures.ts`, `renamePosts.ts`, `stampPosts.ts`, `gankCategories.ts`, and the console capture scripts for Patreon's editor |
 | `public/` | The dashboard: `index.html`, `styles.css` and its scripts in load order (`core.js`, `shell.js`, `earnings.js`, `screens.js`, `forms.js`, `composer.js`, `boot.js`, `discord.js`), plus the browser scripts (backup, session export) |
 | `Content/posts/`, `Content/products/` | Your backup, one folder per post or product (local only) |
 | `Outbox/`, `data/` | Drafts, sessions, caches, records of what was posted (local only) |

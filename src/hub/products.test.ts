@@ -2,7 +2,7 @@ import * as assert from 'assert';
 import * as fs from 'fs';
 import * as os from 'os';
 import * as path from 'path';
-import { indexProducts, listProducts, matchProducts, productEntries, productFolder, productMarkdown, productMeta, saveGankProduct, saveGankProducts, saveProduct } from './products';
+import { gankRecordOf, keepSaved, indexProducts, listProducts, matchProducts, productEntries, productFolder, productMarkdown, productMeta, saveGankProduct, saveGankProducts, saveProduct } from './products';
 import type { GankProduct } from './gank';
 
 // Shaped like Yapp's product detail (the Blanc product of this account, trimmed).
@@ -141,6 +141,12 @@ assert.ok(!JSON.stringify(meta).includes('secret@example.com')); // buyer detail
   assert.ok(fs.readFileSync(path.join(mergeDir, yappFolder, 'product.md'), 'utf8').includes('## Gank'));
   assert.ok(!productMarkdown({ ...refreshed, platforms: undefined }).includes('## Gank'));
   fs.rmSync(path.dirname(mergeDir), { recursive: true, force: true });
+
+  // a delisted product, or a links read that came back empty, never blanks what is saved
+  const full = gankRecordOf({ ...product(5), description: 'long text', tags: ['a'], links: [{ label: 'Drive', url: 'https://d/x' }], listed: true, slug: 's', createdAt: '2026-01-01T00:00:00Z' });
+  const blank = gankRecordOf({ ...product(6), description: '', tags: [], links: [], listed: false, active: false, slug: '', createdAt: '', updatedAt: '' });
+  const filled = keepSaved(blank, full);
+  assert.deepStrictEqual([filled.status, filled.sales, filled.description, filled.tags, filled.links, filled.slug, filled.createdAt], ['removed', 6, 'long text', ['a'], full.links, 's', '2026-01-01T00:00:00Z']);
 
   fs.rmSync(dir, { recursive: true, force: true });
   console.log('products tests passed');

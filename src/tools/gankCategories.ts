@@ -1,12 +1,13 @@
+import { contentDir } from '../hub/libraryLocation';
 import * as fs from 'fs';
 import * as path from 'path';
-import { fetchGankPosts } from './gank';
-import { writeFileAtomic } from './atomic';
-import { normalizeGankPost } from './merge';
+import { fetchGankPosts } from '../hub/gank';
+import { writeFileAtomic } from '../hub/atomic';
+import { normalizeGankPost } from '../hub/merge';
 
-// npx ts-node src/hub/gankCategories.ts  writes each Gank post's categories into platforms.gank.categories of its saved meta.json.
+// npx ts-node src/tools/gankCategories.ts  writes each Gank post's categories into platforms.gank.categories of its saved meta.json.
 // Reads Gank only; touches nothing else in the file.
-const POSTS = path.resolve('Content/posts');
+const POSTS = path.join(contentDir(), 'posts');
 (async () => {
   const byId = new Map((await fetchGankPosts()).map(normalizeGankPost).map(post => [post.id, post.categories]));
   let changed = 0;

@@ -70,6 +70,16 @@ import { indexBackups, markRemoved, savePost } from './backup';
   assert.strictEqual(downloads.length, 2);
   assert.strictEqual(fs.readdirSync(dir).length, 1); // never a second folder for the same post
 
+  // what only this app knows survives a rewrite: other platforms' records and the turbo.cr links
+  const metaFile = path.join(dir, folder, 'meta.json');
+  const own = JSON.parse(fs.readFileSync(metaFile, 'utf8'));
+  own.turbo = { 'media-2.mp4': 'https://turbo.cr/embed/x' }; own.platforms.patreon = { id: '9' };
+  fs.writeFileSync(metaFile, JSON.stringify(own));
+  await savePost(dir, again, post(6), 'published', download);
+  const kept = JSON.parse(fs.readFileSync(metaFile, 'utf8'));
+  assert.deepStrictEqual([kept.sales, kept.turbo, kept.platforms.patreon], [6, own.turbo, { id: '9' }]);
+  await savePost(dir, again, post(5), 'published', download);
+
   // a missing file is downloaded again, and a failed one is counted and kept out of files
   fs.rmSync(path.join(dir, folder, 'media-2.mp4'));
   assert.strictEqual((await savePost(dir, again, post(5), 'published', download)).result, 'updated');
@@ -78,6 +88,19 @@ import { indexBackups, markRemoved, savePost } from './backup';
   failNext = true;
   assert.deepStrictEqual(await savePost(dir, again, post(5), 'published', download), { result: 'updated', failed: 1 });
   assert.deepStrictEqual(JSON.parse(fs.readFileSync(path.join(dir, folder, 'meta.json'), 'utf8')).files, ['media-2.mp4']);
+
+  // a better copy saved under another extension is never joined or replaced by Yapp's
+  const postFolder = path.join(dir, folder);
+  fs.rmSync(path.join(postFolder, 'media-1.jpg'), { force: true });
+  fs.writeFileSync(path.join(postFolder, 'media-1.jpeg'), 'full quality '.repeat(50));
+  const sofar = downloads.length;
+  await savePost(dir, again, post(5), 'published', download);
+  assert.strictEqual(downloads.length, sofar);
+  assert.ok(!fs.existsSync(path.join(postFolder, 'media-1.jpg')));
+  assert.deepStrictEqual(JSON.parse(fs.readFileSync(path.join(postFolder, 'meta.json'), 'utf8')).files, ['media-1.jpeg', 'media-2.mp4']);
+  // a saved file Yapp stops offering stays listed
+  await savePost(dir, again, { ...post(5), assets: [post(5).assets[0]] }, 'published', download);
+  assert.deepStrictEqual(JSON.parse(fs.readFileSync(path.join(postFolder, 'meta.json'), 'utf8')).files, ['media-1.jpeg', 'media-2.mp4']);
 
   // posts deleted on Yapp are marked, never deleted, and the mark goes if the post comes back
   const removedRoot = fs.mkdtempSync(path.join(os.tmpdir(), 'elt-removed-'));

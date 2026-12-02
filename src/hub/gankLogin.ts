@@ -18,6 +18,12 @@ let cancelled = false;
 
 export const getGankLoginState = (): GankLoginState => ({ ...current });
 
+// The same for Gank as dismissLogin in yappLogin.ts.
+export async function dismissGankLogin(): Promise<void> {
+  if (current.state === 'waiting') await cancelGankLogin();
+  else current = { state: 'idle', message: '' };
+}
+
 export async function cancelGankLogin(): Promise<void> {
   cancelled = true;
   await browser?.close().catch(() => undefined);

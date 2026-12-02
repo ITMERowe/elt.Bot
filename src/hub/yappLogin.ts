@@ -15,6 +15,12 @@ let cancelled = false;
 
 export const getLoginState = (): LoginState => ({ ...current });
 
+// A login saved another way makes the window's message (such as its time-out) out of date; a window still open is closed.
+export async function dismissLogin(): Promise<void> {
+  if (current.state === 'waiting') await cancelLogin();
+  else current = { state: 'idle', message: '' };
+}
+
 export async function cancelLogin(): Promise<void> {
   cancelled = true;
   await browser?.close().catch(() => undefined);

@@ -1,32 +1,20 @@
+import { contentDir } from '../hub/libraryLocation';
 import * as fs from 'fs';
 import * as path from 'path';
-import { fetchGankPosts } from './gank';
-import { writeFileAtomic } from './atomic';
-import { normalizeGankPost } from './merge';
+import { fetchGankPosts } from '../hub/gank';
+import { writeFileAtomic } from '../hub/atomic';
+import { sizeOfImage } from '../hub/imageSize';
+import { fullSizeUrl, normalizeGankPost } from '../hub/merge';
 
-// npx ts-node src/hub/upgradePictures.ts
+// npx ts-node src/tools/upgradePictures.ts
 // Some saved pictures are small copies (Yapp's, or Gank's 340 px ones). Gank serves the original when "=s0" is added to a picture's
 // address. For each saved post that is on Gank, each picture is compared with Gank's original and replaced when the original has
 // more pixels. The small file is moved to Content/duplicates/<post>/ (never deleted). A post is left alone when Gank's picture count
 // differs from the saved one, or a picture's shape differs (a sign the order is not the same).
-const POSTS = path.resolve('Content/posts');
-const MOVED = path.resolve('Content/duplicates');
+const POSTS = path.join(contentDir(), 'posts');
+const MOVED = path.join(contentDir(), 'duplicates');
 const IMAGE = /\.(jpe?g|jfif|png|webp|gif)$/i;
 const EXT: Record<string, string> = { 'image/jpeg': '.jpg', 'image/png': '.png', 'image/webp': '.webp', 'image/gif': '.gif' };
-
-// width and height from the file's own header; null when it cannot be read (then only the byte size is compared)
-export function sizeOfImage(b: Buffer): { w: number; h: number } | null {
-  if (b.length > 24 && b.readUInt32BE(0) === 0x89504e47) return { w: b.readUInt32BE(16), h: b.readUInt32BE(20) };
-  if (b[0] === 0xff && b[1] === 0xd8) {
-    for (let i = 2; i + 9 < b.length;) {
-      if (b[i] !== 0xff) { i++; continue; }
-      const marker = b[i + 1];
-      if (marker >= 0xc0 && marker <= 0xcf && ![0xc4, 0xc8, 0xcc].includes(marker)) return { h: b.readUInt16BE(i + 5), w: b.readUInt16BE(i + 7) };
-      i += 2 + b.readUInt16BE(i + 2);
-    }
-  }
-  return null;
-}
 
 async function main() {
   const gankMedia = new Map((await fetchGankPosts()).map(normalizeGankPost).map(post => [post.id, post.media.filter(item => item.type === 'image').map(item => item.url)]));
@@ -43,7 +31,7 @@ async function main() {
     const fetched: { name: string; bytes: Buffer }[] = [];
     let better = false, mismatch = '', failed = '';
     for (const [index, url] of urls.entries()) {
-      const response = await fetch(url.includes('googleusercontent.com') ? url.split('=')[0] + '=s0' : url, { signal: AbortSignal.timeout(120_000) });
+      const response = await fetch(fullSizeUrl(url), { signal: AbortSignal.timeout(120_000) });
       const ext = EXT[(response.headers.get('content-type') ?? '').split(';')[0]];
       if (!response.ok || !ext) { failed = `picture ${index + 1} did not download (${response.status})`; break; }
       const bytes = Buffer.from(await response.arrayBuffer());
@@ -57,6 +45,8 @@ async function main() {
     if (failed) { console.log(`skip ${dir}: ${failed}`); skipped++; continue; }
     if (mismatch) { console.log(`skip ${dir}: ${mismatch}`); skipped++; continue; }
     if (!better) { kept++; continue; }
+    const taken = fetched.find((item, index) => item.name !== files[index] && fs.existsSync(path.join(POSTS, dir, item.name)));
+    if (taken) { console.log(`skip ${dir}: ${taken.name} is already saved and is not written over`); skipped++; continue; }
 
     // replace the small ones, keeping the old files in duplicates; the folder is changed only after every download worked
     const aside = path.join(MOVED, dir);
@@ -65,7 +55,7 @@ async function main() {
       const old = path.join(POSTS, dir, files[index]);
       if (fs.readFileSync(old).equals(item.bytes)) return files[index]; // this one was already the larger
       fs.renameSync(old, path.join(aside, `small-${files[index]}`));
-      fs.writeFileSync(path.join(POSTS, dir, item.name), item.bytes);
+      writeFileAtomic(path.join(POSTS, dir, item.name), item.bytes);
       return item.name;
     });
     meta.files = names;

@@ -4,6 +4,7 @@ import * as path from 'path';
 import type { Download } from './backup';
 import { decodeHtml } from './merge';
 import { humanFolder, takenNames, uniqueName } from './folderNames';
+import { savedFile } from './library';
 import type { GankProduct, GankProductCard } from './gank';
 
 // Product backup: Content/products/<date>-<title>-<id8>/ with product.md, meta.json, thumbnail and any images or
@@ -85,6 +86,20 @@ export function indexProducts(productsDir: string): Map<string, string> {
   return known;
 }
 
+const readMeta = (dir: string): any => { try { return JSON.parse(fs.readFileSync(path.join(dir, 'meta.json'), 'utf8')); } catch { return null; } };
+
+// Gank gives a delisted product no description, links, tags or dates, and a failed read of one product's links gives none.
+// A blank never replaces what is saved.
+export function keepSaved(next: GankRecord, saved: GankRecord | undefined): GankRecord {
+  if (!saved) return next;
+  const kept: any = { ...next };
+  for (const key of ['slug', 'url', 'createdAt', 'updatedAt', 'description', 'tags', 'links'] as const) {
+    if (!kept[key]?.length && saved[key]?.length) kept[key] = saved[key];
+  }
+  if (next.status === 'removed' && saved.createdAt) kept.createdAt = saved.createdAt; // else it would take the first sale's date
+  return kept;
+}
+
 // Writes a file in a product folder, unless it already holds exactly this text.
 function writeIfChanged(dir: string, file: string, text: string): boolean {
   const target = path.join(dir, file);
@@ -121,26 +136,31 @@ export async function saveProduct(productsDir: string, known: Map<string, string
   const dir = path.join(productsDir, existing ?? uniqueName(productFolder(meta), takenNames(productsDir)));
   fs.mkdirSync(dir, { recursive: true });
   // the Gank record of a product on both platforms is kept when the Yapp side is refreshed
-  try { const previous = JSON.parse(fs.readFileSync(path.join(dir, 'meta.json'), 'utf8')); if (previous.platforms) meta.platforms = previous.platforms; } catch { /* a new product */ }
+  const previous = readMeta(dir);
+  if (previous?.platforms) meta.platforms = previous.platforms;
+  const listed: string[] = [previous?.thumbnail, ...(previous?.images ?? []), ...(previous?.files ?? [])].filter((name): name is string => typeof name === 'string');
 
   let downloaded = 0;
   let failed = 0;
-  const fetchTo = async (url: string, name: string): Promise<boolean> => {
-    const dest = path.join(dir, name);
-    if (fs.existsSync(dest) && fs.statSync(dest).size > 0) return true;
-    try { await download(url, dest); downloaded++; return true; } catch { failed++; return false; }
+  // the name the file is saved under, or null when it could not be fetched
+  const fetchTo = async (url: string, name: string): Promise<string | null> => {
+    const saved = savedFile(dir, name, listed);
+    if (saved) return saved;
+    try { await download(url, path.join(dir, name)); downloaded++; return name; } catch { failed++; return null; }
   };
-  if (detail.thumbnailImage) { const name = `thumbnail${extensionOf(detail.thumbnailImage)}`; if (await fetchTo(detail.thumbnailImage, name)) meta.thumbnail = name; }
+  if (detail.thumbnailImage) { const name = `thumbnail${extensionOf(detail.thumbnailImage)}`; meta.thumbnail = await fetchTo(detail.thumbnailImage, name) ?? meta.thumbnail; }
   for (const [i, image] of (detail.productImages || []).entries()) {
     if (!image?.url) continue;
     const name = `image-${i + 1}${extensionOf(image.url)}`;
-    if (await fetchTo(image.url, name)) meta.images.push(name);
+    const saved = await fetchTo(image.url, name);
+    if (saved) meta.images.push(saved);
   }
   // shortcut: files Yapp itself holds are saved if their record has a url; none of this account's products have any, so the field names are a guess
   for (const [i, file] of (detail.productFiles || []).entries()) {
     if (!file?.url) continue;
     const name = `file-${i + 1}${extensionOf(file.url)}`;
-    if (await fetchTo(file.url, name)) meta.files.push(name);
+    const saved = await fetchTo(file.url, name);
+    if (saved) meta.files.push(saved);
   }
 
   const changed = writeIfChanged(dir, 'meta.json', JSON.stringify(meta, null, 2));
@@ -152,14 +172,16 @@ export async function saveProduct(productsDir: string, known: Map<string, string
 // Saves a Gank-only digital product like a Yapp one: Content/products/<date>-<title>-<id8>/ with meta.json, product.md and the
 // thumbnail. The link buyers get is saved as text (a Google Drive folder, on this account); nothing behind it is downloaded.
 export async function saveGankProduct(productsDir: string, known: Map<string, string>, product: GankProduct, download: Download): Promise<{ result: 'added' | 'updated' | 'skipped'; failed: number }> {
-  const record = gankRecordOf(product);
+  const savedDir = known.get(product.id);
+  const previous = savedDir ? readMeta(path.join(productsDir, savedDir)) : null;
+  const record = keepSaved(gankRecordOf(product), previous?.platforms?.gank);
   const meta: ProductMeta = {
     id: product.id, platform: 'gank', currency: 'USD', title: product.title, status: record.status, type: 'digital',
     price: product.price, salePrice: product.price, discount: null, discountType: null,
     limit: null, slotsSold: 0, sales: product.sales, revenue: product.revenue, views: 0,
-    shortUrl: product.slug, url: record.url, createdAt: record.createdAt || '1970-01-01T00:00:00Z', updatedAt: product.updatedAt,
-    description: product.description, privateDescription: '', links: product.links,
-    thumbnail: null, images: [], files: [], tags: product.tags, platforms: { gank: record }
+    shortUrl: record.slug, url: record.url, createdAt: record.createdAt || '1970-01-01T00:00:00Z', updatedAt: record.updatedAt,
+    description: record.description, privateDescription: '', links: record.links,
+    thumbnail: previous?.thumbnail ?? null, images: previous?.images ?? [], files: previous?.files ?? [], tags: record.tags, platforms: { ...previous?.platforms, gank: record }
   };
   const existing = known.get(meta.id);
   const dir = path.join(productsDir, existing ?? uniqueName(productFolder(meta), takenNames(productsDir)));
@@ -170,9 +192,9 @@ export async function saveGankProduct(productsDir: string, known: Map<string, st
   if (product.thumbUrl) {
     const found = extensionOf(product.thumbUrl);
     const name = `thumbnail${found === '.bin' ? '.jpg' : found}`; // the picture's address has no extension
-    const dest = path.join(dir, name);
-    if (fs.existsSync(dest) && fs.statSync(dest).size > 0) meta.thumbnail = name;
-    else try { await download(product.thumbUrl, dest); downloaded++; meta.thumbnail = name; } catch { failed++; }
+    const saved = savedFile(dir, name, meta.thumbnail ? [meta.thumbnail] : []);
+    if (saved) meta.thumbnail = saved;
+    else try { await download(product.thumbUrl, path.join(dir, name)); downloaded++; meta.thumbnail = name; } catch { failed++; }
   }
 
   const changed = writeIfChanged(dir, 'meta.json', JSON.stringify(meta, null, 2));
@@ -224,7 +246,7 @@ export async function saveGankProducts(productsDir: string, products: GankProduc
       tally[result]++; tally.failed += failed;
       continue;
     }
-    const meta = { ...twin.meta, platforms: { ...twin.meta.platforms, gank: gankRecordOf(product) } };
+    const meta = { ...twin.meta, platforms: { ...twin.meta.platforms, gank: keepSaved(gankRecordOf(product), twin.meta.platforms?.gank ?? folders.get(product.id)?.meta.platforms?.gank) } };
     const folder = path.join(productsDir, twin.dir);
     const changed = writeIfChanged(folder, 'meta.json', JSON.stringify(meta, null, 2));
     const described = writeIfChanged(folder, 'product.md', productMarkdown(meta));

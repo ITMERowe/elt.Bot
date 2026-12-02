@@ -8,7 +8,8 @@ import { key } from './gankPlan';
 // Pure: no network, so every rule here is tested. The calls are in patreon.ts (publishers).
 export interface PatreonRule { id: string; type: string; tierId: string | null }
 export interface PatreonTierInfo { id: string; title: string; amountCents: number }
-export interface PatreonAudience { rules: PatreonRule[]; tiers: PatreonTierInfo[] }
+export interface PatreonCollection { id: string; title: string }
+export interface PatreonAudience { rules: PatreonRule[]; tiers: PatreonTierInfo[]; collections?: PatreonCollection[] }
 
 export interface PatreonPlan {
   title: string;
@@ -18,11 +19,15 @@ export interface PatreonPlan {
   priceCents?: number;
   ruleIds: string[]; // members posts: the lowest chosen tier's rule first, then every higher tier's
   files: string[]; // images, uploaded before the post is saved
+  collectionIds: string[]; // Patreon collections, matched by name to the post's categories (Gank's)
   warnings: string[];
 }
 
 // What this publisher cannot do yet, checked before anything is sent. Image upload is mapped; video upload and scheduling are not.
-export const PATREON_IMAGE = /\.(jpe?g|jfif|png|gif|webp)$/i;
+// How a video post shows its link(s), under any caption text: "Video Here:" then the link on the next line.
+export const videoHere = (links: string[]): string => `Video Here:\n${links.join('\n')}`;
+export const VIDEO_COLLECTION = 'Videos'; // the Patreon collection every video post goes into, besides its own categories
+export const PATREON_IMAGE =/\.(jpe?g|jfif|png|gif|webp)$/i;
 export function patreonCannotPost(pkg: PostPackage): string | null {
   const other = pkg.media.filter(file => !PATREON_IMAGE.test(file));
   if (other.length) return `Patreon's video upload is not mapped yet, so these cannot go to Patreon from here: ${other.map(file => path.basename(file)).join(', ')}.`;
@@ -34,8 +39,18 @@ export function planPatreonPost(pkg: PostPackage, audience: PatreonAudience, idr
   const blocked = patreonCannotPost(pkg);
   if (blocked) throw new Error(blocked);
   const warnings: string[] = [];
-  const plan: PatreonPlan = { title: pkg.title, caption: pkg.caption, access: pkg.visibility, ruleIds: [], files: pkg.media, warnings };
+  const plan: PatreonPlan = { title: pkg.title, caption: pkg.caption, access: pkg.visibility, ruleIds: [], files: pkg.media, collectionIds: [], warnings };
   if (pkg.paidText && pkg.visibility === 'ppv') plan.paidText = pkg.paidText;
+
+  // A minipack is a photopack: any post with "Minipack" in its title is also in the Photopack collection, whatever its Gank categories say.
+  const categories = [...new Map([...(pkg.categories ?? []), ...(/minipack/i.test(pkg.title) ? ['Photopack'] : [])].map(name => [key(name), name])).values()];
+  if (categories.length) {
+    const byName = new Map((audience.collections ?? []).map(collection => [key(collection.title), collection.id]));
+    const missing = categories.filter(name => !byName.has(key(name)));
+    // Collections are made by hand on Patreon; a missing one stops the post rather than filing it nowhere.
+    if (missing.length) throw new Error(`Patreon has no collection called ${missing.map(name => `"${name}"`).join(', ')}. Create it on Patreon first. Patreon's collections: ${(audience.collections ?? []).map(collection => collection.title.trim()).join(', ') || 'none'}.`);
+    plan.collectionIds = categories.map(name => byName.get(key(name))!);
+  }
 
   if (pkg.visibility === 'members') {
     const paid = audience.tiers.filter(tier => tier.amountCents > 0);
@@ -68,15 +83,41 @@ export function planPatreonPost(pkg: PostPackage, audience: PatreonAudience, idr
   return plan;
 }
 
+// An edit saves the whole post again. Without a dollar price of its own, a post keeps the one it has on Patreon, so it is not
+// converted again at today's rate. shortcut: if Patreon's answer carries no price_cents, the rupiah conversion still applies.
+export function keptPriceUsd(current: any, given: number | undefined): number | undefined {
+  const cents = Number(current?.data?.attributes?.price_cents);
+  return given ?? (cents > 0 ? cents / 100 : undefined);
+}
+
 export const newDraftBody = () => ({ data: { type: 'post', attributes: { post_type: 'text_only', post_visibility: 'public' } } });
 
 const escapeHtml = (text: string) => text.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
 const PARAGRAPH_ATTRS = { nodeIndent: null, nodeTextAlignment: null, nodeLineHeight: null, style: '' };
 
+// A line split into plain pieces and web addresses; the addresses become clickable links, as the editor makes them when you paste
+// one (captured 2026-11-24: a text node with a link mark {href, target: _blank, auto: true}, and <a href> in the HTML).
+// shortcut: only http(s) addresses, with trailing punctuation left out of the link; no bare "www." or email addresses.
+export function linePieces(line: string): { text: string; href?: string }[] {
+  const pieces: { text: string; href?: string }[] = [];
+  let last = 0;
+  for (const found of line.matchAll(/https?:\/\/[^\s<>"]+/g)) {
+    const url = found[0].replace(/[.,;:!?)\]]+$/, '');
+    if (found.index! > last) pieces.push({ text: line.slice(last, found.index) });
+    pieces.push({ text: url, href: url });
+    last = found.index! + url.length;
+  }
+  if (last < line.length) pieces.push({ text: line.slice(last) });
+  return pieces;
+}
+export const htmlOfLine = (line: string) => linePieces(line).map(piece => piece.href ? `<a href="${escapeHtml(piece.href)}">${escapeHtml(piece.text)}</a>` : escapeHtml(piece.text)).join('');
+
 // The editor keeps the text twice: as HTML and as a rich-text document. Paid posts start the document with a paywall marker.
 export function patreonDoc(plan: PatreonPlan, postId: string): { html: string; json: string } {
   const paragraphOf = (line: string) => line.trim()
-    ? { type: 'paragraph', attrs: PARAGRAPH_ATTRS, content: [{ type: 'text', text: line }] }
+    ? { type: 'paragraph', attrs: PARAGRAPH_ATTRS, content: linePieces(line).map(piece => piece.href
+      ? { type: 'text', marks: [{ type: 'link', attrs: { href: piece.href, target: '_blank', auto: true } }], text: piece.text }
+      : { type: 'text', text: piece.text }) }
     : { type: 'paragraph', attrs: PARAGRAPH_ATTRS };
   const lines = plan.caption ? plan.caption.split('\n') : []; // no caption, no paragraph
   const paidLines = plan.paidText ? plan.paidText.split('\n') : [];
@@ -86,7 +127,7 @@ export function patreonDoc(plan: PatreonPlan, postId: string): { html: string; j
   }];
   // the caption is behind the paywall, unless there is a paid part: then the caption is the free preview above it
   const content = paidLines.length ? [...lines.map(paragraphOf), ...paywall, ...paidLines.map(paragraphOf)] : [...paywall, ...lines.map(paragraphOf)];
-  return { html: [...lines, ...paidLines].map(line => `<p>${escapeHtml(line)}</p>`).join(''), json: JSON.stringify({ type: 'doc', content }) };
+  return { html: [...lines, ...paidLines].map(line => `<p>${htmlOfLine(line)}</p>`).join(''), json: JSON.stringify({ type: 'doc', content }) };
 }
 
 // The PATCH body. publish: true makes it live; false is the editor's autosave, which keeps it a draft.
@@ -97,7 +138,7 @@ export function patchBody(plan: PatreonPlan, postId: string, publish: boolean, f
   const relationships: Record<string, unknown> = {
     user_defined_tags: { data: [] },
     access_rules: { data: rules.map(id => ({ id, type: 'access-rule' })) },
-    collections: { data: [] }
+    collections: { data: plan.collectionIds.map(id => ({ id, type: 'collection' })) }
   };
   if (rules.length) relationships['access-rule'] = { data: { type: 'access-rule', id: rules[0] } };
   return {

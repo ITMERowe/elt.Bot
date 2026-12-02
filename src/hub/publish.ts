@@ -6,7 +6,12 @@ import { readPackage, describeAudience, DOCS_PPV_MINIMUM, PostPackage } from './
 import { readPublished } from './queue';
 import { hasYappSession, publishToYapp } from './publishers/yapp';
 import { gankPlanFor, gankReady, publishToGank } from './publishers/gank';
-import { patreonCannotPost, patreonReady, publishToPatreon } from './publishers/patreon';
+import { patreonCannotPost, patreonPlanProblem, patreonReady, publishToPatreon } from './publishers/patreon';
+import { PATREON_IMAGE, VIDEO_COLLECTION, videoHere } from './publishers/patreonPlan';
+import { turboLinkFor, turboReady } from './turbo';
+import { videoThumbnail } from './videoThumb';
+import { UnclearSend } from './unclearSend';
+import { clearFailure, recordFailure } from './notifications';
 
 // npm run post -- Outbox/my-post [--to=yapp] [--live] [--force]
 // Without --live nothing is posted: it only shows what would go where.
@@ -26,8 +31,24 @@ const platforms: Record<string, Platform> = {
   },
   ganknow: { ready: gankReady, publish: publishToGank },
   // Patreon's own API cannot post, so this uses the signed-in site session (text posts only for now, see publishers/patreonPlan.ts)
-  patreon: { ready: patreonReady, publish: pkg => publishToPatreon(pkg) }
+  patreon: { ready: patreonReady, publish: async pkg => publishToPatreon(await withTurboLinks(pkg)) }
 };
+
+// Patreon cannot take videos, so with turbo.cr connected each video goes there and the post carries its link at the end of the text.
+// The package Patreon gets keeps only the pictures. Uploads are remembered, so a retry never sends a video twice.
+const videosOf = (pkg: PostPackage) => pkg.media.filter(file => !PATREON_IMAGE.test(file));
+async function withTurboLinks(pkg: PostPackage): Promise<PostPackage> {
+  const videos = videosOf(pkg);
+  if (!videos.length || turboReady()) return pkg;
+  const links: string[] = [];
+  for (const [index, video] of videos.entries()) {
+    console.log(`  turbo.cr: uploading ${path.basename(video)} (${index + 1} of ${videos.length})`);
+    links.push(await turboLinkFor(video));
+  }
+  const pictures = pkg.media.filter(file => PATREON_IMAGE.test(file));
+  if (!pictures.length) pictures.push(await videoThumbnail(videos[0])); // a video post with no picture gets the video's 30th frame as its thumbnail
+  return { ...pkg, categories: [...new Set([...(pkg.categories ?? []), VIDEO_COLLECTION])], media: pictures, caption: [pkg.caption, videoHere(links)].filter(Boolean).join('\n\n') };
+}
 
 async function main(): Promise<void> {
   const args = process.argv.slice(2);
@@ -50,19 +71,30 @@ async function main(): Promise<void> {
     console.log(`  note: Yapp's docs list a pay-per-view minimum of Rp${DOCS_PPV_MINIMUM}; Yapp will refuse a lower price if your account's minimum is higher.`);
   }
 
+  // A platform that was asked for and cannot take the post counts as a failure, so a partial send never reads as success.
   const queue: string[] = [];
+  const failed: string[] = [];
+  const skip = (target: string, why: string) => { console.log(`  ${target}: ${why}`); failed.push(target); };
   for (const target of targets) {
-    if (!platforms[target]) console.log(`  ${target}: unknown platform`);
-    else if (published[pkg.name]?.[target] && !force) console.log(`  ${target}: ${published[pkg.name][target].pending ? 'a send started' : 'already posted'} at ${published[pkg.name][target].at}${published[pkg.name][target].pending ? ' and never finished: check the platform, then use --force' : ', use --force to post again'}`);
-    else if (platforms[target].ready()) console.log(`  ${target}: not ready, ${platforms[target].ready()}`);
+    if (!platforms[target]) skip(target, 'unknown platform');
+    else if (published[pkg.name]?.[target]?.pending && !force) skip(target, `a send started at ${published[pkg.name][target].at} and was never confirmed: check the platform, then use --force`);
+    else if (published[pkg.name]?.[target] && !force) console.log(`  ${target}: already posted at ${published[pkg.name][target].at}, use --force to post again`);
+    else if (platforms[target].ready()) skip(target, `not ready, ${platforms[target].ready()}`);
     else {
-      if (target === 'patreon') { const blocked = patreonCannotPost(pkg); if (blocked) { console.log(`  patreon: cannot post this as it is, ${blocked}`); continue; } }
-      if (target === 'ganknow') { try { gankPlanFor(pkg); } catch (error) { console.log(`  ganknow: cannot post this as it is, ${(error as Error).message}`); continue; } }
+      if (target === 'patreon') {
+        // with turbo.cr connected the videos become links, and the post joins the video collection
+        const hasVideo = !turboReady() && videosOf(pkg).length > 0;
+        const asPosted = turboReady() ? pkg : { ...pkg, media: pkg.media.filter(file => PATREON_IMAGE.test(file)), categories: hasVideo ? [...new Set([...(pkg.categories ?? []), VIDEO_COLLECTION])] : pkg.categories };
+        const blocked = patreonCannotPost(asPosted) ?? await patreonPlanProblem(asPosted);
+        if (blocked) { skip(target, `cannot post this as it is, ${blocked}`); continue; }
+      }
+      if (target === 'ganknow') { try { gankPlanFor(pkg); } catch (error) { skip(target, `cannot post this as it is, ${(error as Error).message}`); continue; } }
       console.log(`  ${target}: ${live ? (pkg.publishAt ? 'will schedule' : 'will post') : 'ready'}`);
       queue.push(target);
     }
   }
-  if (!live || !queue.length) return;
+  const notPosted = () => new Error(`Not posted to: ${failed.join(', ')}. Fix the reason above and run it again; what already went out is skipped.`);
+  if (!live || !queue.length) { if (failed.length) throw notPosted(); return; }
 
   // --yes is for the dashboard, which asks for confirmation itself before it starts this.
   if (!args.includes('--yes')) {
@@ -73,7 +105,6 @@ async function main(): Promise<void> {
   }
 
   // One platform failing must not stop the others, and a rerun skips what already went out (it is recorded per platform).
-  const failed: string[] = [];
   for (const target of queue) {
     let platformId: string | void;
     // marked before sending: a run killed after the platform accepted the post but before the record below would otherwise let a rerun post twice
@@ -81,16 +112,25 @@ async function main(): Promise<void> {
     published[pkg.name] = { ...published[pkg.name], [target]: { at: new Date().toISOString(), pending: true } };
     writeFileAtomic(PUBLISHED_FILE, JSON.stringify(published, null, 2));
     try { platformId = await platforms[target].publish(pkg); } catch (error) {
+      if (error instanceof UnclearSend) { // it may be live: the pending mark stays, so a rerun leaves it alone
+        const message = `may have gone out, ${error.message}. Check the platform; if it is not there, run again with --force`;
+        console.log(`  ${target}: ${message}`); failed.push(target);
+        recordFailure(pkg.name, target, message);
+        continue;
+      }
       const { [target]: _pending, ...rest } = published[pkg.name]; // a clean failure posted nothing: free it for a retry
       if (before) published[pkg.name] = { ...rest, [target]: before }; else if (Object.keys(rest).length) published[pkg.name] = rest; else delete published[pkg.name];
       writeFileAtomic(PUBLISHED_FILE, JSON.stringify(published, null, 2));
-      console.log(`  ${target}: FAILED, ${(error as Error).message}`); failed.push(target); continue;
+      console.log(`  ${target}: FAILED, ${(error as Error).message}`); failed.push(target);
+      recordFailure(pkg.name, target, (error as Error).message); // the dashboard's bell shows it until a retry goes out
+      continue;
     }
+    clearFailure(pkg.name, target);
     published[pkg.name] = { ...published[pkg.name], [target]: { at: new Date().toISOString(), ...(platformId ? { id: platformId } : {}), ...(pkg.publishAt ? { scheduledFor: pkg.publishAt } : {}) } };
     writeFileAtomic(PUBLISHED_FILE, JSON.stringify(published, null, 2)); // a job stopped mid-write must not leave a broken file that forgets what was posted
     console.log(`  ${target}: ${pkg.publishAt ? 'scheduled' : 'posted'}`);
   }
-  if (failed.length) throw new Error(`Not posted to: ${failed.join(', ')}. Fix the reason above and run it again; what already went out is skipped.`);
+  if (failed.length) throw notPosted();
 }
 
 main().catch(error => {

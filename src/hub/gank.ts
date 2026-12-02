@@ -1,6 +1,7 @@
 import * as crypto from 'crypto';
 import * as fs from 'fs';
 import { writeFileAtomic } from './atomic';
+import { readRetry } from './readRetry';
 import * as path from 'path';
 import { addDays, Granularity, granularityFor, keysFor, monthBounds } from './range';
 
@@ -154,7 +155,7 @@ async function addDayParts(days: GankDay[], session: GankSession): Promise<void>
 }
 
 async function get(host: string, route: string, session: GankSession): Promise<any> {
-  const response = await fetch(host + route, { headers: { Authorization: session.token }, signal: AbortSignal.timeout(30_000) });
+  const response = await readRetry(() => fetch(host + route, { headers: { Authorization: session.token }, signal: AbortSignal.timeout(30_000) }));
   if (response.status === 401 || response.status === 403) throw new Error('Your Gank login expired. Connect Gank again.');
   if (!response.ok) throw new Error(`Gank refused the request (${response.status})`);
   return response.json();
@@ -385,7 +386,8 @@ async function fetchProductLinks(session: GankSession, rows: any[], fresh: boole
 // Every digital product with what it has sold, from Gank's own listing; `sold` is undefined when the purchases could not be read.
 async function fetchProductList(session: GankSession, userId: string, sold: GankSold[] | undefined, fresh = false): Promise<GankProduct[] | undefined> {
   let listings: any[] | undefined;
-  try { listings = (await get(V1, `/v1/catalogs/services?userId=${encodeURIComponent(userId)}`, session))?.data; } catch { /* products fall back to the ones that sold */ }
+  try { listings = (await get(V1, `/v1/catalogs/services?userId=${encodeURIComponent(userId)}`, session))?.data; } catch (error) { if (fresh) throw error; /* the dashboard falls back to the ones that sold */ }
+  if (fresh && !Array.isArray(listings)) throw new Error('Gank did not return your product list');
   const rows = Array.isArray(listings) ? listings : [];
   let links = new Map<string, GankLink[]>();
   if (rows.length) try { links = await fetchProductLinks(session, rows, fresh); } catch { /* products without their links */ }

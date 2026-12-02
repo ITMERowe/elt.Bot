@@ -19,7 +19,7 @@ export interface PostPackage {
   priceUsd?: number; // ppv posts only, set when the price was typed in dollars: Gank and Patreon use it as it is, Yapp gets the rupiah in price
   publishAt?: string; // ISO time, schedules the post on the platform
   categories?: string[]; // post categories by name (a post can be in several); only platforms that have categories (Gank) use them, the others ignore them
-  yappCaption?: string; // what Yapp posts: the title alone, when the post has one (Yapp has no separate title)
+  yappCaption?: string; // what Yapp posts when the post has its own title: the title, a blank line, the caption; or the title alone (Yapp has no separate title)
   paidText?: string; // text only paying people see (a product's download links); only Patreon uses it
   media: string[];
 }
@@ -60,7 +60,7 @@ export function readPackage(folder: string): PostPackage {
     name: path.basename(dir),
     title: title || caption.split('\n')[0],
     caption,
-    yappCaption: title || undefined,
+    yappCaption: title ? (caption ? `${title}\n\n${caption}` : title) : undefined, // Yapp has one text: the title, a blank line, the caption; or the title alone
     visibility,
     tiers: visibility === 'members' ? tiers : [],
     price: visibility === 'ppv' ? price : undefined,

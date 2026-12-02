@@ -3,6 +3,7 @@ import * as fs from 'fs';
 import { writeFileAtomic } from '../atomic';
 import * as path from 'path';
 import { PostPackage } from '../outbox';
+import { UnclearSend } from '../unclearSend';
 import { describeSlot } from './yappSchedule';
 
 // Posts through the creator dashboard composer (creators.yapp.ink/feeds), reusing a session you exported from your
@@ -176,6 +177,10 @@ async function scheduleInComposer(page: Page, composer: Locator, when: Date): Pr
   if (!/schedule post/i.test(label)) throw stop(`Yapp's submit button reads "${label.trim()}", not "Schedule Post"`);
 }
 
+// The submit button has been pressed by now, so a composer that stays open does not prove nothing went out.
+const closedAfterSubmit = (composer: Locator) => composer.waitFor({ state: 'hidden', timeout: 2 * 60_000 })
+  .catch(error => { throw new UnclearSend(`Yapp's composer did not close after submitting (${error.message.split('\n')[0]})`); });
+
 export async function publishToYapp(pkg: PostPackage): Promise<void> {
   const browser = await chromium.launch({ headless: true });
   try {
@@ -196,19 +201,19 @@ export async function publishToYapp(pkg: PostPackage): Promise<void> {
       await scheduleInComposer(page, composer, new Date(pkg.publishAt));
       // click() waits until the button is enabled, which is when uploads have finished.
       await composer.locator('button[type=submit]').click({ timeout: 10 * 60_000 });
-      await composer.waitFor({ state: 'hidden', timeout: 2 * 60_000 });
+      await closedAfterSubmit(composer);
       // A scheduled post is listed under the Scheduled tab, not Published. Not seeing it is a warning, not a failure:
       // the post may well be scheduled, and failing here would make a retry schedule it twice.
-      await page.getByRole('tab', { name: 'Scheduled' }).click();
-      const listed = await page.getByText(pkg.title, { exact: false }).first().waitFor({ timeout: 15_000 }).then(() => true, () => false);
+      const listed = await page.getByRole('tab', { name: 'Scheduled' }).click().then(() => page.getByText(pkg.title, { exact: false }).first().waitFor({ timeout: 15_000 })).then(() => true, () => false);
       if (!listed) console.warn("  note: could not see the post in Yapp's Scheduled tab yet. Check it there before scheduling again.");
       return;
     }
 
     // click() waits until the Post button is enabled, which is when uploads have finished.
     await composer.getByRole('button', { name: 'Post', exact: true }).click({ timeout: 10 * 60_000 });
-    await composer.waitFor({ state: 'hidden', timeout: 2 * 60_000 });
-    await page.getByText(pkg.title, { exact: false }).first().waitFor({ timeout: 30_000 });
+    await closedAfterSubmit(composer);
+    const seen = await page.getByText(pkg.title, { exact: false }).first().waitFor({ timeout: 30_000 }).then(() => true, () => false);
+    if (!seen) console.warn("  note: could not see the post in Yapp's feed yet. Check it there before posting again.");
   } finally {
     await browser.close();
   }

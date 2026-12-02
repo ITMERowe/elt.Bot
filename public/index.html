@@ -6,7 +6,7 @@
   <meta name="theme-color" content="#ffffff" media="(prefers-color-scheme: light)">
   <meta name="theme-color" content="#09090b" media="(prefers-color-scheme: dark)">
   <title>Home | elt.Bot</title>
-  <script>try { var theme = localStorage.getItem('theme'); if (theme === 'light' || theme === 'dark') document.documentElement.dataset.theme = theme; } catch (e) { /* storage blocked: follow the system */ }</script>
+  <script>try { var theme = localStorage.getItem('theme'); if (theme === 'light' || theme === 'dark') document.documentElement.dataset.theme = theme; var motion = localStorage.getItem('motion'); if (motion === 'on' || motion === 'off') document.documentElement.dataset.motion = motion; } catch (e) { /* storage blocked: follow the system */ }</script>
   <link rel="icon" href="/bot.ico" type="image/x-icon">
   <link rel="stylesheet" href="/styles.css">
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:FILL@0..1&display=swap">
@@ -55,6 +55,13 @@
           <button type="button" data-platform="yapp" aria-pressed="true">Yapp</button>
           <button type="button" data-platform="gank" aria-pressed="false">Gank</button>
           <button type="button" data-platform="patreon" aria-pressed="true">Patreon</button>
+        </div>
+        <div class="notif-wrap">
+          <button id="notifButton" type="button" class="icon-button" aria-haspopup="true" aria-expanded="false" aria-controls="notifPop" aria-label="Notifications" title="Notifications"><span class="material-symbols-outlined" aria-hidden="true">notifications</span><span id="notifCount" class="notif-count" hidden></span></button>
+          <div id="notifPop" class="notif-pop" role="dialog" aria-label="Notifications" hidden>
+            <div class="notif-head"><b>Notifications</b><button id="notifCheck" type="button" class="link-button" title="Read every platform again">Check again</button></div>
+            <div id="notifList" class="notif-list"></div>
+          </div>
         </div>
         <button id="newPost" type="button" class="button primary" aria-haspopup="dialog" title="Write a new post (press N)"><span class="material-symbols-outlined" aria-hidden="true">add</span>New post</button>
       </header>
@@ -275,6 +282,8 @@
           <div class="set-group" role="group" aria-labelledby="accountsTitle">
             <div class="set-intro">
               <h2 id="accountsTitle">Accounts<span class="info material-symbols-outlined" tabindex="0" role="img" aria-label="Connect each platform once and the app can read your tiers, earnings and posts." title="Connect each platform once and the app can read your tiers, earnings and posts.">info</span></h2>
+              <p class="note">Sign in on a site in your browser, then press its Connect button in the ELT Bot Connect add-on.</p>
+              <p class="note refresh-line"><button id="refreshAll" type="button" class="link-button">Refresh all</button> <span id="updatedLine" role="status"></span></p>
             </div>
             <div class="set-list">
               <article class="set-row" aria-labelledby="loginTitle">
@@ -283,8 +292,13 @@
                   <div class="set-title"><h3 id="loginTitle">Yapp</h3><span id="loginChip" class="chip warn">Needs login</span><span id="sessionText" class="info material-symbols-outlined" tabindex="0" role="img" aria-label="Sign in to Yapp once. After that the app loads your tiers, backs up your posts and posts for you." title="Sign in to Yapp once. After that the app loads your tiers, backs up your posts and posts for you.">info</span></div>
                   <p id="sessionMessage" role="status"></p>
                   <details class="more">
-                    <summary>Sign in with Google instead</summary>
-                    <p class="note">Google refuses sign-in inside this app's window, so use your own browser: open creators.yapp.ink/feeds signed in, run the session script in the console, and upload the yapp.json it saves.</p>
+                    <summary>Other ways to connect</summary>
+                    <p class="note">Email sign-in only: a separate window that closes by itself. Google refuses sign-in there.</p>
+                    <div class="button-row">
+                      <button id="connectYapp" type="button" class="button small">Connect Yapp</button>
+                      <button id="connectCancel" type="button" class="button small" hidden>Cancel</button>
+                    </div>
+                    <p class="note">Without the add-on: open creators.yapp.ink/feeds signed in, run the session script in the console, and upload the yapp.json it saves. Delete that file afterwards.</p>
                     <div class="button-row">
                       <button id="sessionCopy" type="button" class="button small">Copy session script</button>
                       <label class="button small file-button">Upload yapp.json<input id="sessionFile" type="file" accept=".json,application/json"></label>
@@ -292,8 +306,8 @@
                   </details>
                 </div>
                 <div class="set-actions">
-                  <button id="connectYapp" type="button" class="button primary">Connect Yapp</button>
-                  <button id="connectCancel" type="button" class="button" hidden>Cancel</button>
+                  <a id="openYapp" class="button primary" href="https://creators.yapp.ink/feeds" target="_blank" rel="noopener noreferrer">Open Yapp</a>
+                  <button id="yappRefresh" type="button" class="button" hidden>Refresh now</button>
                 </div>
               </article>
               <article class="set-row" aria-labelledby="gankTitle">
@@ -302,12 +316,17 @@
                   <div class="set-title"><h3 id="gankTitle">Gank</h3><span id="gankChip" class="chip warn">Needs login</span><span id="gankText" class="info material-symbols-outlined" tabindex="0" role="img" aria-label="Sign in to Gank once. After that the app reads your tiers and earnings next to Yapp's." title="Sign in to Gank once. After that the app reads your tiers and earnings next to Yapp's.">info</span></div>
                   <p id="gankMessage" role="status"></p>
                   <details id="gankSteps" class="more">
-                    <summary>Sign in with Google instead</summary>
-                    <p class="note">Google refuses sign-in inside this app's window, so use your own browser:</p>
+                    <summary>Other ways to connect</summary>
+                    <p class="note">Email sign-in only: a separate window that closes by itself. Google refuses sign-in there.</p>
+                    <div class="button-row">
+                      <button id="connectGank" type="button" class="button small">Connect Gank</button>
+                      <button id="gankCancel" type="button" class="button small" hidden>Cancel</button>
+                    </div>
+                    <p class="note">Without the add-on:</p>
                     <ol class="how">
                       <li>Open ganknow.com in your browser and sign in.</li>
                       <li>Copy the session script, run it in the browser console, and keep the gank.json it downloads.</li>
-                      <li>Upload that file here.</li>
+                      <li>Upload that file here, then delete it.</li>
                     </ol>
                     <div class="button-row">
                       <button id="gankCopy" type="button" class="button small">Copy session script</button>
@@ -316,8 +335,7 @@
                   </details>
                 </div>
                 <div class="set-actions">
-                  <button id="connectGank" type="button" class="button primary">Connect Gank</button>
-                  <button id="gankCancel" type="button" class="button" hidden>Cancel</button>
+                  <a id="openGank" class="button primary" href="https://ganknow.com/login" target="_blank" rel="noopener noreferrer">Open Gank</a>
                   <button id="gankRefresh" type="button" class="button" hidden>Refresh now</button>
                 </div>
               </article>
@@ -333,17 +351,65 @@
                       <button id="patreonSave" type="button" class="button primary">Save</button>
                     </div>
                   </div>
-                  <div class="set-field">
-                    <label for="patreonCookie" class="field-label">Session cookie, to post<span class="info material-symbols-outlined" tabindex="0" role="img" aria-label="It is in your browser's cookies for patreon.com, and it expires." title="It is in your browser's cookies for patreon.com, and it expires.">info</span></label>
-                    <div class="set-field-row">
-                      <input id="patreonCookie" type="password" class="text-input" autocomplete="off" spellcheck="false" placeholder="Paste the session_id value">
-                      <button id="patreonCookieSave" type="button" class="button">Save</button>
+                  <p id="patreonCookieMessage" role="status"></p>
+                  <details class="more">
+                    <summary>Paste the posting cookie instead</summary>
+                    <div class="set-field">
+                      <label for="patreonCookie" class="field-label">Session cookie, to post<span class="info material-symbols-outlined" tabindex="0" role="img" aria-label="It is in your browser's cookies for patreon.com, and it expires." title="It is in your browser's cookies for patreon.com, and it expires.">info</span></label>
+                      <div class="set-field-row">
+                        <input id="patreonCookie" type="password" class="text-input" autocomplete="off" spellcheck="false" placeholder="Paste the session_id value">
+                        <button id="patreonCookieSave" type="button" class="button">Save</button>
+                      </div>
                     </div>
-                    <p id="patreonCookieMessage" role="status"></p>
-                  </div>
+                  </details>
                 </div>
                 <div class="set-actions">
+                  <a id="openPatreon" class="button" href="https://www.patreon.com/login" target="_blank" rel="noopener noreferrer">Open Patreon</a>
                   <button id="patreonRefresh" type="button" class="button" hidden>Refresh now</button>
+                </div>
+              </article>
+              <article class="set-row" aria-labelledby="turboTitle">
+                <span class="plat on set-mark" aria-hidden="true">T</span>
+                <div class="set-main">
+                  <div class="set-title"><h3 id="turboTitle">turbo.cr</h3><span id="turboChip" class="chip warn">Needs login</span><span id="turboText" class="info material-symbols-outlined" tabindex="0" role="img" aria-label="Patreon cannot take videos, so a video in a Patreon post is uploaded to turbo.cr and its link goes in the post. Sign in on turbo.cr, open DevTools, Network, click any turbo.cr request and copy the Cookie value under Request Headers." title="Patreon cannot take videos, so a video in a Patreon post is uploaded to turbo.cr and its link goes in the post. Sign in on turbo.cr, open DevTools, Network, click any turbo.cr request and copy the Cookie value under Request Headers.">info</span></div>
+                  <p id="turboMessage" role="status"></p>
+                  <details class="more">
+                    <summary>Paste the cookies instead</summary>
+                    <div class="set-field">
+                      <label for="turboCookie" class="field-label">Cookies</label>
+                      <div class="set-field-row">
+                        <input id="turboCookie" type="password" class="text-input" autocomplete="off" spellcheck="false" placeholder="Paste the Cookie header from turbo.cr">
+                        <button id="turboSave" type="button" class="button">Save</button>
+                      </div>
+                    </div>
+                  </details>
+                </div>
+                <div class="set-actions">
+                  <a id="openTurbo" class="button primary" href="https://turbo.cr/auth?redirect=/upload" target="_blank" rel="noopener noreferrer">Open turbo.cr</a>
+                </div>
+              </article>
+            </div>
+          </div>
+
+          <div class="set-group" role="group" aria-labelledby="appearanceTitle">
+            <div class="set-intro">
+              <h2 id="appearanceTitle">Appearance</h2>
+            </div>
+            <div class="set-list">
+              <article class="set-row" aria-labelledby="motionTitle">
+                <span class="set-mark set-mark-icon" aria-hidden="true"><span class="material-symbols-outlined">animation</span></span>
+                <div class="set-main">
+                  <div class="set-title"><h3 id="motionTitle">Animations</h3><span class="info material-symbols-outlined" tabindex="0" role="img" aria-label="The theme switch and the pop-up messages move. Follow my system turns them off when Windows or your browser is set to reduce motion (Windows: Accessibility, Visual effects, Animation effects)." title="The theme switch and the pop-up messages move. Follow my system turns them off when Windows or your browser is set to reduce motion (Windows: Accessibility, Visual effects, Animation effects).">info</span></div>
+                  <div class="set-field">
+                    <label for="motionSelect" class="field-label">Show animations</label>
+                    <div class="set-field-row">
+                      <select id="motionSelect" class="select-button">
+                        <option value="system">Follow my system</option>
+                        <option value="on">Always on</option>
+                        <option value="off">Off</option>
+                      </select>
+                    </div>
+                  </div>
                 </div>
               </article>
             </div>
@@ -357,9 +423,11 @@
               <article class="set-row" aria-labelledby="backupName">
                 <span class="set-mark set-mark-icon" aria-hidden="true"><span class="material-symbols-outlined">cloud_download</span></span>
                 <div class="set-main">
-                  <div class="set-title"><h3 id="backupName">Back up posts</h3><span id="backupChip" class="chip plain">0 backed up</span><span class="info material-symbols-outlined" tabindex="0" role="img" aria-label="Saves each post from Yapp and Gank into the Content folder, with its media and details such as audience, tiers, price, dates and sales. A post on both is saved once, and posts already saved are skipped, so run it whenever you want to catch up." title="Saves each post from Yapp and Gank into the Content folder, with its media and details such as audience, tiers, price, dates and sales. A post on both is saved once, and posts already saved are skipped, so run it whenever you want to catch up.">info</span></div>
+                  <div class="set-title"><h3 id="backupName">Back up posts</h3><span id="backupChip" class="chip plain">0 backed up</span><span class="info material-symbols-outlined" tabindex="0" role="img" aria-label="Saves each post from Yapp and Gank into your library folder, with its media and details such as audience, tiers, price, dates and sales. A post on both is saved once, and posts already saved are skipped, so run it whenever you want to catch up." title="Saves each post from Yapp and Gank into your library folder, with its media and details such as audience, tiers, price, dates and sales. A post on both is saved once, and posts already saved are skipped, so run it whenever you want to catch up.">info</span></div>
                   
                   <p id="backupStatus" role="status"></p>
+                  <p class="note library-line">Saved in <span id="libraryDir" class="mono"></span></p>
+                  <p id="libraryMessage" role="status"></p>
                   <p id="backupLegacy" class="note" hidden></p>
                   <details class="more">
                     <summary>Back up from your own browser instead</summary>
@@ -373,6 +441,8 @@
                 <div class="set-actions">
                   <button id="backupStart" type="button" class="button primary">Back up now</button>
                   <button id="backupStop" type="button" class="button" hidden>Stop</button>
+                  <button id="libraryOpen" type="button" class="button" data-open-kind="library">Open folder</button>
+                  <button id="libraryChange" type="button" class="button">Change folder…</button>
                 </div>
               </article>
             </div>
@@ -414,6 +484,7 @@
       </header>
       <h2 id="postDialogTitle" class="post-heading"></h2>
       <div id="postDialogBody" class="post-body"></div>
+      <button id="postFolder" type="button" class="link-button post-folder" data-open-kind="post" title="Show this post's files in Explorer on this computer">Open folder</button>
     </article>
   </dialog>
 
@@ -540,9 +611,10 @@
   </dialog>
 
   <div id="toast" class="toast" hidden>
+    <span id="toastIcon" class="material-symbols-outlined" aria-hidden="true">check_circle</span>
     <span id="toastText" role="status"></span>
     <button id="toastAction" type="button" class="link-button" hidden>Edit post</button>
-    <button id="toastClose" type="button" class="link-button" aria-label="Dismiss">Dismiss</button>
+    <button id="toastClose" type="button" class="icon-button small" aria-label="Dismiss"><span class="material-symbols-outlined" aria-hidden="true">close</span></button>
   </div>
 
   <script src="/core.js"></script>

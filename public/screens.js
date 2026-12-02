@@ -17,7 +17,7 @@ function renderPosts(resetPage = false) {
 	$('#libraryCount').textContent = shown.length;
 	$('#libraryHint').textContent = library.legacy ? `${library.legacy} older backups have no details. Back up again to replace them.` : '';
 	const search = $('#librarySearch').value.trim().toLowerCase();
-	const matching = library.items.filter(item => !search || `${item.title} ${item.audience}`.toLowerCase().includes(search));
+	const matching = library.items.filter(item => !search || `${item.title} ${item.heading} ${item.audience}`.toLowerCase().includes(search));
 	$$('[data-count]').forEach(el => { el.textContent = el.dataset.count === 'all' ? matching.length : matching.filter(item => libMatches(item, el.dataset.count)).length; });
 	const both = yappReady && gank.ready;
 	// the special filters only show when they have something (the one you are on stays); the platform ones need both platforms connected
@@ -63,7 +63,8 @@ const productRow = entry => {
 	const price = [y ? (y.salePrice === null ? '<span class="note">n/a</span>' : `${rp(y.salePrice)}${y.discount !== null ? `<br><s class="note">${rp(y.price)}</s>` : ''}`) : '', g ? (g.price ? usd(g.price) : 'Free') : ''].filter(Boolean).join('<br>');
 	const revenue = [y ? rp(y.revenue) : '', g ? usd(g.revenue) : ''].filter(Boolean).join('<br>');
 	const split = y && g ? ` title="Yapp ${y.sales}, Gank ${g.sales}"` : '';
-	return `<div class="row cols-5"><span class="cell-post">${cover}<span class="copy"><b>${name}</b><small><span class="where">${where}</span> ${escapeHtml(note)}</small></span></span><span class="num">${price}</span><span class="num">${y?.limit ? `${y.slotsSold}/${y.limit}` : '-'}</span><span class="num"${split}>${sold.toLocaleString('en-US')}</span><span class="num">${revenue}</span></div>`;
+	const open = y?.dir ? ` <button type="button" class="link-button" data-open-kind="product" data-open-dir="${escapeHtml(y.dir)}">Open folder</button>` : '';
+	return `<div class="row cols-5"><span class="cell-post">${cover}<span class="copy"><b>${name}</b><small><span class="where">${where}</span> ${escapeHtml(note)}${open}</small></span></span><span class="num">${price}</span><span class="num">${y?.limit ? `${y.slotsSold}/${y.limit}` : '-'}</span><span class="num"${split}>${sold.toLocaleString('en-US')}</span><span class="num">${revenue}</span></div>`;
 };
 // what the page can show for the platforms switched on, before the search (the badges still tell where a product really is)
 const allProducts = () => {

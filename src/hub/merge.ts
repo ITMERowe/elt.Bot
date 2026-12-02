@@ -66,9 +66,13 @@ export function ensurePlatforms(meta: any): any {
 // The Gank half of a saved post (dollars). `files` lists extra media only Gank has (a different copy of a file); null means Gank's files are the saved ones.
 export const gankRecord = (post: GankPost, files: string[] | null, differs?: string[]) => ({ ...(differs?.length ? { differs } : {}), id: post.id, title: post.title, visibility: post.audience, tiers: post.tiers, price: post.price, currency: 'USD', createdAt: post.createdAt, publishAt: post.publishAt, pinned: post.pinned, categories: post.categories, likes: post.likes, shares: post.shares, comments: post.comments, files });
 
+// Gank lists a picture's small copy (340 px); adding "=s0" to a googleusercontent address serves the original. Used for every picture
+// the backup downloads, so a post is saved at full size the first time. Other addresses (videos) are left as they are.
+export const fullSizeUrl = (url: string): string => (url.includes('googleusercontent.com') ? url.split('=')[0] + '=s0' : url);
+
 // A post from Gank's /v1/posts, in the shape the rest of the bot uses.
 export function normalizeGankPost(raw: any): GankPost {
-  const media = [...(raw.postMedia ?? [])].filter((item: any) => item?.url).sort((a: any, b: any) => num(a.sort) - num(b.sort)).map((item: any) => ({ url: String(item.url), type: String(item.type ?? ''), sort: num(item.sort) }));
+  const media = [...(raw.postMedia ?? [])].filter((item: any) => item?.url).sort((a: any, b: any) => num(a.sort) - num(b.sort)).map((item: any) => ({ url: fullSizeUrl(String(item.url)), type: String(item.type ?? ''), sort: num(item.sort) }));
   const price = raw.postPrices && typeof raw.postPrices.price === 'number' ? raw.postPrices.price : null;
   return {
     id: String(raw.id),
