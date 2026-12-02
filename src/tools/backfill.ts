@@ -7,6 +7,7 @@ import { fullSizeFiles, readPost } from '../hub/library/library';
 import { writeFileAtomic } from '../hub/core/atomic';
 import { readCachedRate } from '../hub/core/rates';
 import { UnclearSend } from '../hub/posting/unclearSend';
+import { stopRequested } from '../hub/posting/backfillRun';
 import { gankReady, publishToGank } from '../hub/publishers/gank';
 import { hasYappSession, publishToYapp, readCachedTiers, tierKey } from '../hub/publishers/yapp';
 
@@ -90,6 +91,7 @@ async function main(): Promise<void> {
   let handled = 0;
   for (const { dir, meta } of posts) {
     if (handled >= count) break;
+    if (stopRequested()) { console.log('stopped by you'); break; }
     const saved = readPost(postsDir, dir);
     const built: Built = saved ? buildPackage(target, dir, meta, saved, postsDir, fx, readCachedTiers()) : { skip: 'it cannot be read' };
     if ('skip' in built) { console.log(`skip ${dir}: ${built.skip}`); continue; }

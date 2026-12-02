@@ -14,7 +14,8 @@ import { MEDIA_FILE } from './hub/posting/outbox';
 import { hasYappSession, readCachedTiers, readCachedTierInfo, fetchYappTiers } from './hub/publishers/yapp';
 import { listQueue, readPublished, resolvePending } from './hub/posting/queue';
 import { listLibrary, movePostsIntoFolder, moveRemovedPosts, readPost } from './hub/library/library';
-import { startBackup, stopBackup, getBackupState } from './hub/library/backup';
+import { startBackup, stopBackup, getBackupState, BackupFrom } from './hub/library/backup';
+import { backfillBusy, getBackfillState, planBackfill, startBackfill, stopBackfill, TARGETS, BackfillTarget } from './hub/posting/backfillRun';
 import { linkPatreonPosts } from './hub/library/patreonLinks';
 import { fetchYappAnalytics, readCachedAnalytics, monthlyEarnings, dailyEarnings } from './hub/platforms/analytics';
 import { listProducts, productEntries } from './hub/library/products';
@@ -50,10 +51,10 @@ if (isAvailable(CONTENT_DIR)) migrateSidecars(CONTENT_DIR); // the library holds
 let move: { state: 'idle' | 'copying' | 'done' | 'error'; message: string } = { state: 'idle', message: '' };
 const libraryState = () => ({ dir: CONTENT_DIR, available: isAvailable(CONTENT_DIR), move });
 // With the drive missing nothing may write there: a backup would build a second library out of the platforms' copies.
-function backupNow(): void {
+function backupNow(from: BackupFrom = 'all'): void {
   if (!isAvailable(CONTENT_DIR)) throw new Error(`The library folder ${CONTENT_DIR} is not there. Plug its drive in, or choose the folder again in Settings.`);
   if (move.state === 'copying') throw new Error('The library is being copied. Try again when it finishes.');
-  startBackup(CONTENT_DIR, () => refreshHousekeepingNow());
+  startBackup(CONTENT_DIR, () => refreshHousekeepingNow(), from);
 }
 function useLibrary(dir: string): void {
   saveContentDir(dir);
@@ -208,6 +209,7 @@ function getStatus() {
     login: getLoginState(),
     gankLogin: getGankLoginState(),
     backup: getBackupState(),
+    backfill: getBackfillState(),
     analytics: analyticsSummary(),
     library: libraryState(),
     gank: { ...gankState(), expired: loginExpired(gankError) },
@@ -650,8 +652,38 @@ async function handlePostApi(request: IncomingMessage, response: ServerResponse,
 
     if (url.pathname === '/api/backup/start' && request.method === 'POST') {
       if (activeProcess) throw new Error('A post is being sent right now, try again in a moment');
-      backupNow();
+      if (backfillBusy()) throw new Error('A back-fill is running. Back up when it finishes.');
+      const from = (JSON.parse(await readBody(request) || '{}') as { from?: string }).from;
+      if (from !== undefined && !['all', 'yapp', 'gank', 'patreon'].includes(from)) throw new Error('Back up from Yapp, Gank, Patreon or all');
+      backupNow((from as BackupFrom | undefined) ?? 'all');
       sendJson(response, 202, { ok: true });
+      return true;
+    }
+    // Copy saved posts to a platform that does not have them: what would go (a dry run), then the real run.
+    if (url.pathname === '/api/backfill/plan' && request.method === 'GET') {
+      const to = url.searchParams.get('to') as BackfillTarget;
+      if (!TARGETS.includes(to)) throw new Error('Back-fill to Yapp, Gank or Patreon');
+      if (activeProcess || getBackupState().state === 'running') throw new Error('A post or a backup is running right now. Try again when it finishes.');
+      sendJson(response, 200, await planBackfill(to));
+      return true;
+    }
+    if (url.pathname === '/api/backfill/start' && request.method === 'POST') {
+      const body = JSON.parse(await readBody(request) || '{}') as { to?: string; count?: unknown; total?: unknown };
+      const to = body.to as BackfillTarget;
+      if (!TARGETS.includes(to)) throw new Error('Back-fill to Yapp, Gank or Patreon');
+      if (activeProcess || getBackupState().state === 'running') throw new Error('A post or a backup is running right now. Try again when it finishes.');
+      if (!isAvailable(CONTENT_DIR)) throw new Error(`The library folder ${CONTENT_DIR} is not there. Plug its drive in, or choose the folder again in Settings.`);
+      if (to === 'patreon' && !hasPatreonWeb()) throw new Error('Connect Patreon (the add-on) first');
+      if (to === 'yapp' && !hasYappSession()) throw new Error('Connect Yapp first');
+      if (to === 'gank' && !hasGankSession()) throw new Error('Connect Gank first');
+      const count = typeof body.count === 'number' && body.count >= 1 ? Math.floor(body.count) : Infinity;
+      startBackfill(to, count, typeof body.total === 'number' && body.total > 0 ? Math.floor(body.total) : 0, ok => { if (ok && to !== 'patreon') { try { backupNow(); } catch { /* the next backup shows the new posts */ } } });
+      sendJson(response, 202, { ok: true });
+      return true;
+    }
+    if (url.pathname === '/api/backfill/stop' && request.method === 'POST') {
+      stopBackfill();
+      sendJson(response, 200, { ok: true });
       return true;
     }
     if (url.pathname === '/api/backup/stop' && request.method === 'POST') {

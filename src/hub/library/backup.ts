@@ -12,6 +12,9 @@ import { linkPatreonPosts } from './patreonLinks';
 import { freshFolder, humanFolder } from './folderNames';
 import { fetchGankPosts, fetchGankProducts, gankFileSize, hasGankSession } from '../platforms/gank';
 import { backupGank, GankBackupProgress } from './gankBackup';
+import { backupPatreon, emptyPatreon, PatreonBackupProgress } from './patreonBackup';
+import { fetchPatreonPosts, hasPatreonSession, readCachedPatreon } from '../platforms/patreon';
+import { hasPatreonWeb, webCall } from '../platforms/patreonWeb';
 import { yappIdOf, yappRecord } from './merge';
 import { savedFile } from './library';
 
@@ -144,25 +147,31 @@ export interface BackupState {
   failed: number;
   removed: number; // saved posts that Yapp no longer lists
   gank: GankBackupProgress;
+  patreon: PatreonBackupProgress;
   products: { total: number; added: number; updated: number; skipped: number };
   gankProducts: { total: number; added: number; updated: number; skipped: number; matched: number };
   lastRun: string | null;
 }
 
 const emptyGank = (): GankBackupProgress => ({ done: 0, total: 0, matched: 0, added: 0, updated: 0, skipped: 0, review: 0, removed: 0, failed: 0 });
-let current: BackupState = { state: 'idle', message: '', done: 0, total: 0, added: 0, updated: 0, skipped: 0, failed: 0, removed: 0, gank: emptyGank(), products: { total: 0, added: 0, updated: 0, skipped: 0 }, gankProducts: { total: 0, added: 0, updated: 0, skipped: 0, matched: 0 }, lastRun: null };
+let current: BackupState = { state: 'idle', message: '', done: 0, total: 0, added: 0, updated: 0, skipped: 0, failed: 0, removed: 0, gank: emptyGank(), patreon: emptyPatreon(), products: { total: 0, added: 0, updated: 0, skipped: 0 }, gankProducts: { total: 0, added: 0, updated: 0, skipped: 0, matched: 0 }, lastRun: null };
 let stopRequested = false;
 try { current.lastRun = JSON.parse(fs.readFileSync(STATE_FILE, 'utf8')).lastRun ?? null; } catch { /* no earlier run */ }
 
 export const getBackupState = (): BackupState => ({ ...current });
 export const stopBackup = (): void => { stopRequested = true; };
 
-export function startBackup(contentDir: string, onFinished?: () => void): void {
+export type BackupFrom = 'all' | 'yapp' | 'gank' | 'patreon';
+const canReadPatreon = (): boolean => hasPatreonSession() && hasPatreonWeb(); // the list needs the token, the pictures and audience the posting login
+export function startBackup(contentDir: string, onFinished?: () => void, from: BackupFrom = 'all'): void {
   if (current.state === 'running') return;
-  if (!hasYappSession() && !hasGankSession()) throw new Error('Connect Yapp or Gank first');
+  if (from === 'yapp' && !hasYappSession()) throw new Error('Connect Yapp first');
+  if (from === 'gank' && !hasGankSession()) throw new Error('Connect Gank first');
+  if (from === 'patreon' && !canReadPatreon()) throw new Error('Connect Patreon first: the access token and the posting login (the add-on)');
+  if (!hasYappSession() && !hasGankSession() && !canReadPatreon()) throw new Error('Connect Yapp, Gank or Patreon first');
   stopRequested = false;
-  current = { ...current, state: 'running', message: 'Reading your posts', done: 0, total: 0, added: 0, updated: 0, skipped: 0, failed: 0, removed: 0, gank: emptyGank(), products: { total: 0, added: 0, updated: 0, skipped: 0 }, gankProducts: { total: 0, added: 0, updated: 0, skipped: 0, matched: 0 } };
-  run(contentDir).catch(error => {
+  current = { ...current, state: 'running', message: 'Reading your posts', done: 0, total: 0, added: 0, updated: 0, skipped: 0, failed: 0, removed: 0, gank: emptyGank(), patreon: emptyPatreon(), products: { total: 0, added: 0, updated: 0, skipped: 0 }, gankProducts: { total: 0, added: 0, updated: 0, skipped: 0, matched: 0 } };
+  run(contentDir, from).catch(error => {
     current = { ...current, state: 'error', message: error instanceof Error ? error.message : 'Backup failed' };
   }).finally(() => {
     // a backup adds files to folders, which moves their modified time to now: put each post's date back (see stampPostDates)
@@ -172,26 +181,30 @@ export function startBackup(contentDir: string, onFinished?: () => void): void {
   });
 }
 
-async function run(contentDir: string): Promise<void> {
+async function run(contentDir: string, from: BackupFrom): Promise<void> {
   movePostsIntoFolder(contentDir); // e.g. the browser script's zips unzipped straight into Content
-  const yapp = hasYappSession();
+  const yapp = (from === 'all' || from === 'yapp') && hasYappSession();
   let yappError = ''; // an expired Yapp login must not stop the Gank backup
   if (yapp) {
     try { if (await runYapp(contentDir)) return; } catch (error) {
-      if (!hasGankSession()) throw error;
+      if (from === 'yapp' || (!hasGankSession() && !canReadPatreon())) throw error;
       yappError = error instanceof Error ? error.message : 'The Yapp backup failed';
     }
   }
-  const gank = hasGankSession();
+  const gank = (from === 'all' || from === 'gank') && hasGankSession();
   if (gank && await runGank(path.join(contentDir, 'posts'))) return;
+  const patreon = (from === 'all' || from === 'patreon') && canReadPatreon();
+  if (patreon && await runPatreon(path.join(contentDir, 'posts'))) return;
 
   const { added, updated, skipped, failed, products, removed, gank: g } = current;
   const parts = [
     gank && current.gankProducts.total ? `Gank products: ${current.gankProducts.matched} matched to Yapp products, ${current.gankProducts.added} only on Gank.` : '',
     yapp && !yappError ? `Yapp posts: ${added} new, ${updated} updated, ${skipped} already saved. Products: ${products.added} new, ${products.updated} updated, ${products.skipped} already saved.` : '',
     gank ? `Gank posts: ${g.matched} matched to Yapp posts, ${g.added} only on Gank, ${g.updated + g.skipped} already saved${g.review ? `, ${g.review} to review` : ''}.` : '',
+    patreon ? `Patreon posts: ${current.patreon.matched} matched, ${current.patreon.added} only on Patreon, ${current.patreon.updated + current.patreon.skipped} already saved.` : '',
     removed ? `${removed} saved post${removed === 1 ? ' is' : 's are'} no longer on Yapp.` : '',
     g.removed ? `${g.removed} saved post${g.removed === 1 ? ' is' : 's are'} no longer on Gank.` : '',
+    current.patreon.removed ? `${current.patreon.removed} saved post${current.patreon.removed === 1 ? ' is' : 's are'} no longer on Patreon.` : '',
     failed ? `${failed} files failed (run it again to retry).` : ''
   ].filter(Boolean);
   current = { ...current, state: yappError ? 'error' : 'done', message: yappError ? `${yappError} The Gank backup still ran. ${parts.join(' ')}` : `Done. ${parts.join(' ')}` };
@@ -219,6 +232,28 @@ async function runGank(postsDir: string): Promise<boolean> {
       current.failed += failed;
     } catch { current.failed++; } // a product list Gank would not give is retried next run
   }
+  if (!stopRequested) return false;
+  current = { ...current, state: 'done', message: 'Stopped. Run it again to continue where it left off.' };
+  finish();
+  return true;
+}
+
+// Patreon posts: matched to the saved posts by their Patreon id, or saved on their own (see patreonBackup.ts). Returns true when stopped.
+async function runPatreon(postsDir: string): Promise<boolean> {
+  current.message = 'Reading your posts from Patreon';
+  const timer = setInterval(() => { current.message = `Reading Patreon posts ${current.patreon.done} of ${current.patreon.total}`; }, 400);
+  try {
+    const campaign = readCachedPatreon()?.campaign.id;
+    if (!campaign) throw new Error('Patreon has not been read yet. Press Refresh now on Patreon, then try again.');
+    await backupPatreon(postsDir, {
+      ids: async () => (await fetchPatreonPosts(campaign)).map(post => post.id),
+      detail: id => webCall('GET', `/api/posts/${id}?include=images,access_rules,access_rules.tier,collections&json-api-version=1.0`),
+      download: downloadFile
+    }, current.patreon, () => stopRequested, 250);
+  } finally {
+    clearInterval(timer);
+  }
+  current.failed += current.patreon.failed;
   if (!stopRequested) return false;
   current = { ...current, state: 'done', message: 'Stopped. Run it again to continue where it left off.' };
   finish();

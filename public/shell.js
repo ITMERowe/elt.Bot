@@ -101,7 +101,7 @@ const libraryHomeRow = item => {
 	const where = shown.map(name => { const title = live[name] ? `On ${name}` : name === 'Yapp' && item.removed ? `Deleted on ${name}. Your backup still has it.` : `Not on ${name}`; return `<span class="plat ${live[name] ? 'on' : 'off'}" role="img" aria-label="${title}" title="${title}">${name[0]}</span>`; }).join('');
 	return `<div class="row cols-2" tabindex="0" role="button" data-post-dir="${escapeHtml(item.dir)}"><span class="cell-post">${thumb(item)}<span class="copy"><b class="mid">${midTitle(item.heading, 34)}</b><small>${audienceChips(item, true)} ${item.createdAt ? homeDate(new Date(item.createdAt)) : ''}</small></span></span><span class="where">${where}</span></div>`;
 };
-const emptyBackup =(headline, text) => `<p class="empty"><b>${headline}</b>${text}<a class="button small primary" href="#settings">Set up backup</a></p>`;
+const emptyBackup =(headline, text) => `<p class="empty"><b>${headline}</b>${text}<a class="button small primary" href="#backup">Set up backup</a></p>`;
 
 function runSetupStep(id) {
 	if (id === 'post') return openComposer();

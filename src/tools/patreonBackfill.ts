@@ -10,11 +10,13 @@ import { writeFileAtomic } from '../hub/core/atomic';
 import { PATREON_IMAGE, VIDEO_COLLECTION, videoHere } from '../hub/publishers/patreonPlan';
 import { publishToPatreon } from '../hub/publishers/patreon';
 import { UnclearSend } from '../hub/posting/unclearSend';
+import { stopRequested } from '../hub/posting/backfillRun';
 import { DONE_FILE as PRODUCTS_DONE_FILE, PRODUCTS, postedOn as productPostedOn, productPackage } from './patreonProducts';
 
 // Copies the saved posts AND shop products to Patreon in one run, oldest first, with no notifications.
 //   npx ts-node src/tools/patreonBackfill.ts [count|all] [--live]     (count defaults to 1: a small batch, then check Patreon)
 // Without --live it only lists what would be posted, in order, and what is skipped and why. With --live they go out for real.
+// A post already linked to Patreon (its record has a Patreon id, e.g. one posted from the dashboard) is never posted again.
 // Done posts are remembered in data/patreon-backfill.json and done products in data/patreon-products.json, so a rerun carries on
 // where it stopped. Video posts carry their turbo.cr link in the caption; one with no link yet is skipped.
 // Each post goes into the Patreon collection named like its Gank category (products: Photopack): create those collections first.
@@ -58,14 +60,15 @@ async function main() {
   const arg = process.argv.slice(2).find(value => !value.startsWith('--'));
   const count = arg === 'all' ? Infinity : Math.max(1, Number(arg) || 1);
   const items: Item[] = [
-    ...metaIn(POSTS).filter(post => post.meta.type === 'published' && !done[post.meta.id]).map(post => ({ kind: 'post' as const, ...post, at: postedOn(post.meta) })),
-    ...metaIn(PRODUCTS).filter(product => product.meta.status === 'active' && !productsDone[product.meta.id]).map(product => ({ kind: 'product' as const, ...product, at: productPostedOn(product.meta) }))
+    ...metaIn(POSTS).filter(post => post.meta.type === 'published' && !done[post.meta.id] && !post.meta.platforms?.patreon?.id).map(post => ({ kind: 'post' as const, ...post, at: postedOn(post.meta) })),
+    ...metaIn(PRODUCTS).filter(product => product.meta.status === 'active' && !productsDone[product.meta.id] && !product.meta.platforms?.patreon?.id).map(product => ({ kind: 'product' as const, ...product, at: productPostedOn(product.meta) }))
   ].sort((a, b) => a.at.localeCompare(b.at) || a.dir.localeCompare(b.dir));
   const thumbs = items.some(item => item.kind === 'product') ? new Map((await fetchGankProducts()).map(product => [product.id, product.thumbUrl])) : new Map<string, string>();
 
   let posted = 0;
   for (const { kind, dir, meta } of items) {
     if (posted >= count) break;
+    if (stopRequested()) { console.log('stopped by you'); break; }
     let pkg: PostPackage; let priceUsd: number | undefined;
     if (kind === 'product') {
       const built = await productPackage(dir, meta, thumbs);

@@ -197,7 +197,7 @@ function itemFrom(dir: string, metaFile: string): LibraryItem | 'legacy' | null 
       gank: !!meta.platforms?.gank && !meta.platforms.gank.removedAt,
       gankId: typeof meta.platforms?.gank?.id === 'string' ? meta.platforms.gank.id : null,
       gankPinned: !!meta.platforms?.gank?.pinned,
-      patreon: !!meta.platforms?.patreon?.id,
+      patreon: !!meta.platforms?.patreon?.id && !meta.platforms.patreon.removedAt,
       needsReview: !!meta.needsReview,
       gankAudience: meta.platforms?.gank && ['public', 'members', 'ppv'].includes(meta.platforms.gank.visibility) ? { visibility: meta.platforms.gank.visibility, tiers: Array.isArray(meta.platforms.gank.tiers) ? meta.platforms.gank.tiers : [], price: typeof meta.platforms.gank.price === 'number' ? meta.platforms.gank.price : null } : null,
       differs: Array.isArray(meta.platforms?.gank?.differs) ? meta.platforms.gank.differs.filter((text: unknown) => typeof text === 'string') : [],

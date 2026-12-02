@@ -7,7 +7,8 @@ elt.Bot is a private dashboard that runs on your own computer. It saves you the 
 ## What you get
 
 - **One post, three platforms.** Write it once, pick the platforms and when it goes out. Preview first; nothing is sent until you press Publish.
-- **A backup that's yours.** Every post and product is saved to a folder on your computer, with its pictures, videos, audience, prices and sales. Keep it on another drive if you like.
+- **A backup that's yours.** Every post and product is saved to a folder on your computer, with its full-quality pictures and videos. Back up from Yapp, Gank or Patreon, or all of them, and keep the folder on another drive if you like.
+- **Fill in what's missing.** Started on one platform? The **Backup** page also has **Backfill to Yapp, Gank or Patreon**, which copies the posts that platform doesn't have yet, oldest first, after you confirm.
 - **Your numbers in one place.** Earnings, members, memberships, pay per view and your schedule.
 - **Smooth to watch.** The dashboard shows lighter copies of pictures and videos, so it stays quick. Posting always sends your originals.
 - **Discord helpers.** Announce new posts, welcome new members and keep a channel tidy.

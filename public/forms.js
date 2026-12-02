@@ -60,12 +60,57 @@ function renderSettings() {
 	$('#loginChip').className = `chip ${yappReady && !yappExpired ? 'good' : 'warn'}`;
 	$('#sessionText').hidden = yappReady;
 	$('#yappRefresh').hidden = !yappReady;
-	$('#backupStart').disabled = !(yappReady || gank.ready) || backupRunning;
-	$('#backupStart').title = yappReady || gank.ready ? '' : 'Connect Yapp or Gank first';
+}
+// The Backup page: the library folder, one row per platform (back up from it, backfill to it), and the progress of what is running.
+let backupState = { state: 'idle', message: '', lastRun: null };
+let backfillState = { state: 'idle', to: null, message: '', lines: [], total: 0 };
+let backfillChecking = false;
+const PLATFORM = { yapp: 'Yapp', gank: 'Gank', patreon: 'Patreon' };
+function platformReady() { return { yapp: yappReady && !yappExpired, gank: !!gank.ready && !gank.expired, patreon: !!(patreon.ready && patreon.canPost) }; }
+function backupBusy() { return backupRunning || backfillState.state === 'running' || backfillState.state === 'checking' || backfillChecking; }
+function backupFraction(backup) {
+	if (backup.patreon && backup.patreon.total) return backup.patreon.done / backup.patreon.total;
+	if (backup.gank && backup.gank.total) return backup.gank.done / backup.gank.total;
+	return backup.total ? backup.done / backup.total : null;
+}
+function setProgress(element, fraction) {
+	element.hidden = fraction === undefined;
+	if (fraction === null) element.removeAttribute('value'); // no total yet: the bar just shows that it is working
+	else if (fraction !== undefined) element.value = Math.min(1, Math.max(0, fraction));
+}
+function renderBackupPage() {
+	const ready = platformReady(), busy = backupBusy(), any = Object.values(ready).some(Boolean);
 	$('#backupChip').textContent = `${library.items.length} backed up`;
 	$('#backupChip').className = `chip ${library.items.length ? 'good' : 'plain'}`;
 	$('#backupLegacy').hidden = !library.legacy;
-	$('#backupLegacy').textContent = `${library.legacy} older backups have no audience or sales details. Run the backup again, then delete those older folders.`;
+	$('#backupLegacy').textContent = `${library.legacy} older backups have no audience or sales details. Back up again, then delete those older folders.`;
+	const counts = { yapp: library.items.filter(item => item.yapp).length, gank: library.items.filter(item => item.gank).length, patreon: library.items.filter(item => item.patreon).length };
+	const why = { yapp: yappExpired ? 'Login expired. Connect Yapp in Settings.' : 'Connect Yapp in Settings first.', gank: gank.expired ? 'Login expired. Connect Gank in Settings.' : 'Connect Gank in Settings first.', patreon: patreon.ready ? 'Needs the posting login: press Connect Patreon in the add-on.' : 'Needs the access token and the posting login. See Settings.' };
+	for (const key of Object.keys(PLATFORM)) {
+		const name = PLATFORM[key];
+		$('#' + key + 'Chip').textContent = ready[key] ? 'Connected' : key === 'patreon' && patreon.ready ? 'Needs posting login' : 'Needs login';
+		$('#' + key + 'Chip').className = `chip ${ready[key] ? 'good' : 'warn'}`;
+		$('#' + key + 'Line').textContent = ready[key] ? `${counts[key]} saved post${counts[key] === 1 ? '' : 's'} are on ${name}.` : why[key];
+		$('#backup' + name).disabled = busy || !ready[key];
+		$('#backfill' + name).disabled = busy || !ready[key];
+		$('#backup' + name).title = ready[key] ? '' : why[key];
+		$('#backfill' + name).title = ready[key] ? 'Post what ' + name + ' is missing' : why[key];
+	}
+	const connected = Object.values(ready).filter(Boolean).length;
+	$('#backupStart').disabled = busy || !any;
+	$('#backupStart').textContent = backupRunning ? 'Backing up…' : connected > 1 ? 'Back up from all' : 'Back up';
+	$('#backupStart').title = any ? '' : 'Connect a platform in Settings first';
+	$('#backupStop').hidden = !backupRunning;
+	setProgress($('#backupProgress'), backupRunning ? backupFraction(backupState) : undefined);
+	// what is being copied to a platform
+	const f = backfillState, active = f.state === 'running' || f.state === 'checking' || backfillChecking;
+	$('#backfillStop').hidden = f.state !== 'running';
+	$('#backfillGroup').hidden = !(active || $('#backfillStatus').textContent || !$('#backfillLog').hidden);
+	if (f.state === 'running') {
+		const started = f.lines.filter(line => /^posting /.test(line)).length;
+		setProgress($('#backfillProgress'), f.total ? started / f.total : null);
+		$('#backfillName').textContent = `Copying to ${PLATFORM[f.to] || 'a platform'}${f.total ? ` (post ${Math.min(started, f.total)} of ${f.total})` : ''}`;
+	} else { setProgress($('#backfillProgress'), backfillChecking ? null : undefined); $('#backfillName').textContent = backfillChecking ? 'Checking what is missing' : 'Copying posts'; }
 }
 function renderChrome() {
 	const scheduled = queueItems.filter(item => item.state === 'scheduled').length;
@@ -83,6 +128,7 @@ function renderCurrent() {
 	else if (view === 'schedule') renderSchedule();
 	else if (view === 'members') renderMembers();
 	else if (view === 'settings') renderSettings();
+	else if (view === 'backup') renderBackupPage();
 	if (view !== 'posts') libraryPager.render();
 	if (view !== 'products') productPager.render();
 	fitThumbs();

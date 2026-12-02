@@ -33,6 +33,7 @@
 
       <p class="nav-group" id="navTools">Tools</p>
       <ul class="nav" aria-labelledby="navTools">
+        <li><a class="nav-link" href="#backup" data-view="backup"><span class="material-symbols-outlined" aria-hidden="true">cloud_sync</span><span class="nav-text">Backup</span></a></li>
         <li><a class="nav-link" href="#discord" data-view="discord"><span class="material-symbols-outlined" aria-hidden="true">forum</span><span class="nav-text">Discord</span></a></li>
       </ul>
 
@@ -270,6 +271,104 @@
           </div>
         </section>
 
+        <section id="view-backup" class="view settings" aria-label="Backup" hidden>
+          <div class="set-group" role="group" aria-labelledby="libraryTitle">
+            <div class="set-intro">
+              <h2 id="libraryTitle">Your backup<span class="info material-symbols-outlined" tabindex="0" role="img" aria-label="One folder per post with its full-quality pictures and videos, ready to re-upload or send. The details (audience, prices, sales) are kept by the app." title="One folder per post with its full-quality pictures and videos, ready to re-upload or send. The details (audience, prices, sales) are kept by the app.">info</span></h2>
+            </div>
+            <div class="set-list">
+              <article class="set-row" aria-labelledby="backupName">
+                <span class="set-mark set-mark-icon" aria-hidden="true"><span class="material-symbols-outlined">folder_open</span></span>
+                <div class="set-main">
+                  <div class="set-title"><h3 id="backupName">Library folder</h3><span id="backupChip" class="chip plain">0 backed up</span></div>
+                  <p class="note library-line"><span id="libraryDir" class="mono"></span></p>
+                  <p id="backupStatus" role="status"></p>
+                  <progress id="backupProgress" class="bar" max="1" value="0" aria-label="Backup progress" hidden></progress>
+                  <p id="libraryMessage" role="status"></p>
+                  <p id="backupLegacy" class="note" hidden></p>
+                  <details class="more">
+                    <summary>Back up from your own browser instead</summary>
+                    <p class="note">Open creators.yapp.ink/feeds signed in, run the backup script, press the green button, and unzip every file it downloads into your library folder. This version does not skip posts you already have.</p>
+                    <div class="button-row">
+                      <button id="yappCopy" type="button" class="button small">Copy backup script</button>
+                      <a id="yappBookmarklet" class="button small" href="#" draggable="true" title="Drag this to your bookmarks bar, then click it on creators.yapp.ink/feeds">Bookmark</a>
+                    </div>
+                  </details>
+                </div>
+                <div class="set-actions">
+                  <button id="backupStart" type="button" class="button primary">Back up from all</button>
+                  <button id="backupStop" type="button" class="button" hidden>Stop</button>
+                  <button id="libraryOpen" type="button" class="button" data-open-kind="library">Open folder</button>
+                  <button id="libraryChange" type="button" class="button">Change folder…</button>
+                </div>
+              </article>
+            </div>
+          </div>
+
+          <div class="set-group" role="group" aria-labelledby="platformsTitle">
+            <div class="set-intro">
+              <h2 id="platformsTitle">Platforms</h2>
+              <p class="note">Start from any one. <b>Back up from</b> saves what a platform already has. <b>Backfill to</b> posts the saved posts a platform is missing, oldest first, after you confirm.</p>
+            </div>
+            <div class="set-list">
+              <article class="set-row" aria-labelledby="yappName">
+                <span class="plat on set-mark" aria-hidden="true">Y</span>
+                <div class="set-main">
+                  <div class="set-title"><h3 id="yappName">Yapp</h3><span id="yappChip" class="chip warn">Needs login</span></div>
+                  <p id="yappLine" class="note"></p>
+                </div>
+                <div class="set-actions">
+                  <button id="backupYapp" type="button" class="button" title="Save every post and product Yapp has">Back up from Yapp</button>
+                  <button id="backfillYapp" type="button" class="button" data-backfill="yapp">Backfill to Yapp</button>
+                </div>
+              </article>
+              <article class="set-row" aria-labelledby="gankName">
+                <span class="plat on set-mark" aria-hidden="true">G</span>
+                <div class="set-main">
+                  <div class="set-title"><h3 id="gankName">Gank</h3><span id="gankChip" class="chip warn">Needs login</span></div>
+                  <p id="gankLine" class="note"></p>
+                </div>
+                <div class="set-actions">
+                  <button id="backupGank" type="button" class="button" title="Save every post and product Gank has">Back up from Gank</button>
+                  <button id="backfillGank" type="button" class="button" data-backfill="gank">Backfill to Gank</button>
+                </div>
+              </article>
+              <article class="set-row" aria-labelledby="patreonName">
+                <span class="plat on set-mark" aria-hidden="true">P</span>
+                <div class="set-main">
+                  <div class="set-title"><h3 id="patreonName">Patreon</h3><span id="patreonChip" class="chip warn">Needs login</span></div>
+                  <p id="patreonLine" class="note"></p>
+                </div>
+                <div class="set-actions">
+                  <button id="backupPatreon" type="button" class="button" title="Save every post Patreon has">Back up from Patreon</button>
+                  <button id="backfillPatreon" type="button" class="button" data-backfill="patreon">Backfill to Patreon</button>
+                </div>
+              </article>
+            </div>
+          </div>
+
+          <div id="backfillGroup" class="set-group" role="group" aria-labelledby="backfillTitle" hidden>
+            <div class="set-intro"><h2 id="backfillTitle">Backfill</h2></div>
+            <div class="set-list">
+              <article class="set-row" aria-labelledby="backfillName">
+                <span class="set-mark set-mark-icon" aria-hidden="true"><span class="material-symbols-outlined">cloud_upload</span></span>
+                <div class="set-main">
+                  <div class="set-title"><h3 id="backfillName">Copying posts</h3></div>
+                  <p id="backfillStatus" role="status"></p>
+                  <progress id="backfillProgress" class="bar" max="1" value="0" aria-label="Backfill progress" hidden></progress>
+                  <details id="backfillLog" class="more" hidden>
+                    <summary id="backfillLogTitle">Details</summary>
+                    <pre id="backfillLines" class="note mono"></pre>
+                  </details>
+                </div>
+                <div class="set-actions">
+                  <button id="backfillStop" type="button" class="button" hidden>Stop after this post</button>
+                </div>
+              </article>
+            </div>
+          </div>
+        </section>
+
         <section id="view-activity" class="view" aria-label="Activity" hidden>
           <section class="panel fill">
             <div class="panel-head"><h2>Activity</h2><span class="state"><span id="botState">idle</span></span><button id="clearLog" class="link-button" type="button" title="Clear this list">Clear</button></div>
@@ -410,39 +509,6 @@
                       </select>
                     </div>
                   </div>
-                </div>
-              </article>
-            </div>
-          </div>
-
-          <div class="set-group" role="group" aria-labelledby="backupTitle">
-            <div class="set-intro">
-              <h2 id="backupTitle">Backup<span class="info material-symbols-outlined" tabindex="0" role="img" aria-label="Keep a copy of every post on this computer." title="Keep a copy of every post on this computer.">info</span></h2>
-            </div>
-            <div class="set-list">
-              <article class="set-row" aria-labelledby="backupName">
-                <span class="set-mark set-mark-icon" aria-hidden="true"><span class="material-symbols-outlined">cloud_download</span></span>
-                <div class="set-main">
-                  <div class="set-title"><h3 id="backupName">Back up posts</h3><span id="backupChip" class="chip plain">0 backed up</span><span class="info material-symbols-outlined" tabindex="0" role="img" aria-label="Saves each post from Yapp and Gank into your library folder, with its media and details such as audience, tiers, price, dates and sales. A post on both is saved once, and posts already saved are skipped, so run it whenever you want to catch up." title="Saves each post from Yapp and Gank into your library folder, with its media and details such as audience, tiers, price, dates and sales. A post on both is saved once, and posts already saved are skipped, so run it whenever you want to catch up.">info</span></div>
-                  
-                  <p id="backupStatus" role="status"></p>
-                  <p class="note library-line">Saved in <span id="libraryDir" class="mono"></span></p>
-                  <p id="libraryMessage" role="status"></p>
-                  <p id="backupLegacy" class="note" hidden></p>
-                  <details class="more">
-                    <summary>Back up from your own browser instead</summary>
-                    <p class="note">Open creators.yapp.ink/feeds signed in, run the backup script, press the green button, and unzip every file it downloads into Content. This version does not skip posts you already have.</p>
-                    <div class="button-row">
-                      <button id="yappCopy" type="button" class="button small">Copy backup script</button>
-                      <a id="yappBookmarklet" class="button small" href="#" draggable="true" title="Drag this to your bookmarks bar, then click it on creators.yapp.ink/feeds">Bookmark</a>
-                    </div>
-                  </details>
-                </div>
-                <div class="set-actions">
-                  <button id="backupStart" type="button" class="button primary">Back up now</button>
-                  <button id="backupStop" type="button" class="button" hidden>Stop</button>
-                  <button id="libraryOpen" type="button" class="button" data-open-kind="library">Open folder</button>
-                  <button id="libraryChange" type="button" class="button">Change folder…</button>
                 </div>
               </article>
             </div>

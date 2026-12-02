@@ -3,7 +3,7 @@ const $ = selector => document.querySelector(selector);
 const $$ = selector => [...document.querySelectorAll(selector)];
 const ownHeaders = { 'X-Elt-Dashboard': '1' };
 const hiddenLogLine = /discord|presence|ganknow/i; // output from the parked bot
-const VIEWS = { home: 'Home', posts: 'Posts', products: 'Products', schedule: 'Schedule', members: 'Members', discord: 'Discord', activity: 'Activity', settings: 'Settings' };
+const VIEWS = { home: 'Home', posts: 'Posts', products: 'Products', schedule: 'Schedule', members: 'Members', backup: 'Backup', discord: 'Discord', activity: 'Activity', settings: 'Settings' };
 
 let lastLog = '';
 let yappReady = false;

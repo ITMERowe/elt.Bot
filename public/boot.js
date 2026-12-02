@@ -70,9 +70,43 @@ let lastBackup = 'idle';
 function connectYapp() {
 	location.hash = '#settings';
 }
-async function startBackupNow() {
-	try { await api('/api/backup/start', { method: 'POST' }); location.hash = '#settings'; }
+async function startBackupNow(from = 'all') {
+	try { await api('/api/backup/start', { method: 'POST', body: JSON.stringify({ from }) }); location.hash = '#backup'; }
 	catch (error) { toast(error.message, { error: true }); }
+}
+let lastBackfill = 'idle';
+function renderBackfill(backfill) {
+	const running = backfill.state === 'running';
+	if (running) { $('#backfillLogTitle').textContent = 'What it is doing'; $('#backfillLines').textContent = backfill.lines.join('\n'); $('#backfillLog').hidden = false; }
+	if (running || backfill.state === 'error' || (backfill.state === 'done' && lastBackfill === 'running')) say($('#backfillStatus'), backfill.message, backfill.state === 'error');
+	if (lastBackfill === 'running' && !running) { toast(backfill.message, { error: backfill.state === 'error' }); refreshLibrary(); }
+	lastBackfill = backfill.state;
+}
+async function startBackfill(to) {
+	const name = PLATFORM[to];
+	backfillChecking = true; renderBackupPage();
+	say($('#backfillStatus'), 'Checking what ' + name + ' is missing…');
+	let plan;
+	try { plan = await api('/api/backfill/plan?to=' + to); }
+	catch (error) { backfillChecking = false; say($('#backfillStatus'), error.message, true); toast(error.message, { error: true }); renderBackupPage(); return; }
+	backfillChecking = false;
+	const skipped = plan.skipped.map(item => item.name + ': ' + item.reason);
+	$('#backfillLines').textContent = skipped.join('\n');
+	$('#backfillLogTitle').textContent = skipped.length + ' skipped, with the reason';
+	$('#backfillLog').hidden = !skipped.length;
+	if (!plan.postable) { say($('#backfillStatus'), name + ' is not missing anything: every post it can take is already there.' + (skipped.length ? ' ' + skipped.length + ' were skipped.' : '')); renderBackupPage(); return; }
+	say($('#backfillStatus'), '');
+	renderBackupPage();
+	const agreed = await ask({
+		title: 'Copy ' + plan.postable + ' post' + (plan.postable === 1 ? '' : 's') + ' to ' + name + '?',
+		message: 'They go out for real, oldest first, one at a time, with prices and audiences converted from where they came from.' + (to === 'patreon' ? ' Patrons are not notified.' : '') + ' If one fails the run stops. You can also stop it after the post it is on.',
+		rows: [['Will be posted', String(plan.postable)], ['Skipped', skipped.length ? String(skipped.length) + ' (listed under Details)' : 'none']],
+		confirmLabel: 'Copy ' + plan.postable
+	});
+	if (!agreed) { say($('#backfillStatus'), ''); renderBackupPage(); return; }
+	try { await api('/api/backfill/start', { method: 'POST', body: JSON.stringify({ to, total: plan.postable }) }); say($('#backfillStatus'), 'Starting…'); }
+	catch (error) { say($('#backfillStatus'), error.message, true); toast(error.message, { error: true }); }
+	renderBackupPage();
 }
 let lastMove = 'idle';
 function renderLibraryLocation(library) {
@@ -111,9 +145,10 @@ function renderJobs(data) {
 
 	const backup = data.backup || { state: 'idle', message: '', lastRun: null };
 	backupRunning = backup.state === 'running';
-	$('#backupStart').disabled = backupRunning || !(yappReady || gank.ready);
-	$('#backupStart').textContent = backupRunning ? 'Backing up…' : 'Back up now';
-	$('#backupStop').hidden = !backupRunning;
+	backupState = backup;
+	backfillState = data.backfill || backfillState;
+	renderBackfill(backfillState);
+	renderBackupPage();
 	const last = backup.lastRun ? `Last backup ${new Date(backup.lastRun).toLocaleString([], { dateStyle: 'medium', timeStyle: 'short' })}.` : '';
 	say($('#backupStatus'), backupRunning ? `${backup.message}${backup.total ? ` (${backup.added} new, ${backup.skipped} already saved)` : ''}` : backup.state === 'idle' ? last : `${backup.message} ${last}`.trim(), backup.state === 'error');
 	if (lastBackup === 'running' && !backupRunning) { refreshLibrary(); refreshProducts(); toast(backup.message, { error: backup.state === 'error' }); }
@@ -124,7 +159,12 @@ $('#connectYapp').addEventListener('click', () => api('/api/session/login', { me
 $('#connectGank').addEventListener('click', () => api('/api/session/gank/login', { method: 'POST' }).catch(error => toast(error.message, { error: true })));
 $('#gankCancel').addEventListener('click', () => api('/api/session/gank/login/cancel', { method: 'POST' }).catch(() => undefined));
 $('#connectCancel').addEventListener('click', () => api('/api/session/login/cancel', { method: 'POST' }).catch(() => undefined));
-$('#backupStart').addEventListener('click', startBackupNow);
+$('#backupStart').addEventListener('click', () => startBackupNow('all'));
+$('#backupYapp').addEventListener('click', () => startBackupNow('yapp'));
+$('#backupGank').addEventListener('click', () => startBackupNow('gank'));
+$('#backupPatreon').addEventListener('click', () => startBackupNow('patreon'));
+$('#backfillStop').addEventListener('click', () => api('/api/backfill/stop', { method: 'POST' }).catch(error => toast(error.message, { error: true })));
+document.addEventListener('click', event => { const button = event.target.closest('[data-backfill]'); if (button) startBackfill(button.dataset.backfill); });
 // every "Open folder" button, wherever it is drawn
 document.addEventListener('click', event => {
 	const button = event.target.closest('[data-open-kind]');

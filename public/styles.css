@@ -3418,3 +3418,13 @@ html[data-theme-transition="to-light"]::view-transition-new(root) {
 .thumb.is-video img { width: 100%; height: 100%; object-fit: cover; }
 /* an "info" notification's text is plain text, not the round hint icon that shares the class name */
 .notif-item span.info { display: block; width: auto; height: auto; margin: 0; font: inherit; font-size: 12px; text-align: left; cursor: inherit; }
+
+/* backup and backfill progress */
+progress.bar {
+  display: block;
+  width: 100%;
+  max-width: 28rem;
+  height: 8px;
+  margin: 8px 0;
+  accent-color: var(--accent);
+}
