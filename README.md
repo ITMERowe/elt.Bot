@@ -42,7 +42,7 @@ For Patreon, also paste your Creator's Access Token in Settings (patreon.com/por
 - Patreon takes pictures and text only (no video, no scheduling). Videos go to turbo.cr and the post carries the link.
 - Yapp publishes scheduled posts itself, even when this app is closed.
 - Logins run out now and then. When posting stops working, press Connect again.
-- FFmpeg comes with the app and is GPL software. If you pass the app on with it included, follow that licence.
+- elt.Bot is free software under the [GPL-3.0](LICENSE). FFmpeg comes with the app and is GPL software too, so if you pass the app on, share it under the same licence.
 
 ## For developers
 

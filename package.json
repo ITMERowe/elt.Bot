@@ -28,5 +28,6 @@
     "ts-node-dev": "^2.0.0",
     "typescript": "^5.1.6"
   },
+  "license": "GPL-3.0-or-later",
   "description": "Yapp content hub: post once from a local dashboard, back up your Yapp posts."
 }
