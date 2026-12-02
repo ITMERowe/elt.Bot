@@ -15,3 +15,7 @@ You need the [elt.Bot dashboard](https://github.com/ITMERowe/elt.Bot) running fi
 Download this page with **Code > Download ZIP** and unzip it.
 
 Open `about:debugging#/runtime/this-firefox`, choose **Load Temporary Add-on** and pick `addon/manifest.json`. It is removed when the browser closes, until a Mozilla-signed version is available.
+
+## License
+
+GPL-3.0, the same as the elt.Bot dashboard. See [LICENSE](LICENSE).
