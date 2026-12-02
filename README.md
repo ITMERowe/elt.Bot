@@ -31,10 +31,9 @@ Press **N** anywhere to start a new post. The power button at the bottom left tu
 
 Sign in to Yapp, Gank, Patreon and turbo.cr in the browser you normally use, then press the matching **Connect** button in the **ELT Bot Connect** add-on. It reads your login only when you press the button and sends it only to the dashboard on your own computer.
 
-**Get the add-on:** [the `addon` branch](https://github.com/ITMERowe/elt.Bot/tree/addon) holds just the add-on. Press **Code > Download ZIP**, unzip it, then:
+**Get the add-on:** [the `addon` branch](https://github.com/ITMERowe/elt.Bot/tree/addon) holds just the add-on. Press **Code > Download ZIP** and unzip it. Works in Firefox and Zen.
 
-- **Chrome or Edge:** open `chrome://extensions` (or `edge://extensions`), turn on **Developer mode**, choose **Load unpacked** and pick the `addon` folder.
-- **Firefox or Zen:** open `about:debugging#/runtime/this-firefox`, choose **Load Temporary Add-on** and pick `addon/manifest.json`. Firefox removes it when it closes. For a permanent install it has to be signed by Mozilla; see [the developer notes](docs/developer.md).
+Open `about:debugging#/runtime/this-firefox`, choose **Load Temporary Add-on** and pick `addon/manifest.json`. Firefox removes it when it closes. To keep it permanently it has to be signed by Mozilla; see [the developer notes](docs/developer.md).
 
 For Patreon, also paste your Creator's Access Token in Settings (patreon.com/portal) so the dashboard can read your tiers and members.
 

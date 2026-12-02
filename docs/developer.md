@@ -33,7 +33,7 @@ The Yapp, Gank and Patreon pills at the top of Home, Members and Products show o
 
 ## Connect the platforms
 
-- **Yapp, Gank, Patreon posting and turbo.cr**: sign in with your normal browser (Firefox, Chrome or Edge; Google sign-in works there), then press **Connect Yapp**, **Connect Gank**, **Connect Patreon** or **Connect turbo.cr** in the **ELT Bot Connect** add-on (`addon/`, see below). The dashboard must be running on its default port. Settings > **Other ways to connect** keeps the email sign-in window and the session-script upload. See `docs/gank-knowledge.md`.
+- **Yapp, Gank, Patreon posting and turbo.cr**: sign in with your normal browser (Firefox or Zen; Google sign-in works there), then press **Connect Yapp**, **Connect Gank**, **Connect Patreon** or **Connect turbo.cr** in the **ELT Bot Connect** add-on (`addon/`, see below). The dashboard must be running on its default port. Settings > **Other ways to connect** keeps the email sign-in window and the session-script upload. See `docs/gank-knowledge.md`.
 - **Patreon**: two things in Settings. The Creator's Access Token (patreon.com/portal) lets the app read your tiers and patrons. To let it post, press **Connect Patreon** in the add-on (or paste the `session_id` cookie in Settings); it expires, so connect again when posting stops working. See `docs/patreon-knowledge.md`.
 
 Sessions stay in `data/sessions` on this computer.
@@ -50,9 +50,8 @@ The add-on reads a login only when you press its button, and sends it only to `1
 
 **Where to get it:** the add-on lives on its own branch, [`addon`](https://github.com/ITMERowe/elt.Bot/tree/addon), which holds only the add-on. Download it with **Code > Download ZIP** on that branch (or `git clone -b addon https://github.com/ITMERowe/elt.Bot.git`), unzip it, and follow the steps below.
 
-The same `addon/` folder works in Firefox (127 or newer), Chrome and Edge.
+The add-on supports Firefox and Zen (127 or newer). Chrome and Edge are not supported yet.
 
-- **Chrome or Edge:** open `chrome://extensions` or `edge://extensions`, turn on **Developer mode**, choose **Load unpacked** and pick the `addon` folder. It stays while the folder stays. For people who should not need Developer mode, publish it in the Chrome Web Store or Edge Add-ons (store review, an account and store images are required).
 - **To try it in Firefox:** open `about:debugging#/runtime/this-firefox`, choose **Load Temporary Add-on** and pick `addon/manifest.json`. Firefox removes it when you close the browser.
 - **To keep it in Firefox, or give it to someone else:** Firefox only keeps add-ons that Mozilla has signed. Zip the files inside `addon/` (not the folder itself), submit the zip at addons.mozilla.org as **On your own** (unlisted, free, needs a Mozilla account), and download the signed `.xpi`. Whoever uses it opens that file in Firefox and chooses **Add**.
 
