@@ -88,9 +88,9 @@ function renderBackupPage() {
 	const why = { yapp: yappExpired ? 'Login expired. Connect Yapp in Settings.' : 'Connect Yapp in Settings first.', gank: gank.expired ? 'Login expired. Connect Gank in Settings.' : 'Connect Gank in Settings first.', patreon: patreon.ready ? 'Needs the posting login: press Connect Patreon in the add-on.' : 'Needs the access token and the posting login. See Settings.' };
 	for (const key of Object.keys(PLATFORM)) {
 		const name = PLATFORM[key];
-		$('#' + key + 'Chip').textContent = ready[key] ? 'Connected' : key === 'patreon' && patreon.ready ? 'Needs posting login' : 'Needs login';
-		$('#' + key + 'Chip').className = `chip ${ready[key] ? 'good' : 'warn'}`;
-		$('#' + key + 'Line').textContent = ready[key] ? `${counts[key]} saved post${counts[key] === 1 ? '' : 's'} are on ${name}.` : why[key];
+		$('#backup' + name + 'Chip').textContent = ready[key] ? 'Connected' : key === 'patreon' && patreon.ready ? 'Needs posting login' : 'Needs login';
+		$('#backup' + name + 'Chip').className = `chip ${ready[key] ? 'good' : 'warn'}`;
+		$('#backup' + name + 'Line').textContent = ready[key] ? `${counts[key]} saved post${counts[key] === 1 ? '' : 's'} are on ${name}.` : why[key];
 		$('#backup' + name).disabled = busy || !ready[key];
 		$('#backfill' + name).disabled = busy || !ready[key];
 		$('#backup' + name).title = ready[key] ? '' : why[key];

@@ -241,6 +241,8 @@ async function runGank(postsDir: string): Promise<boolean> {
 // Patreon posts: matched to the saved posts by their Patreon id, or saved on their own (see patreonBackup.ts). Returns true when stopped.
 async function runPatreon(postsDir: string): Promise<boolean> {
   current.message = 'Reading your posts from Patreon';
+  // posts this app sent to Patreon are linked first, so a post just made here is not saved again as one only on Patreon
+  try { linkPatreonPosts(path.dirname(postsDir)); } catch { /* matched by the next run */ }
   const timer = setInterval(() => { current.message = `Reading Patreon posts ${current.patreon.done} of ${current.patreon.total}`; }, 400);
   try {
     const campaign = readCachedPatreon()?.campaign.id;

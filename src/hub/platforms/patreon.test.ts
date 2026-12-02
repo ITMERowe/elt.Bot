@@ -38,3 +38,11 @@ const november = earningsFrom(patrons, '2026-11-01', '2026-11-07', 'day');
 assert.deepStrictEqual([november.totals.total, november.rows.length, november.rows.find(row => row.key === '2026-11-03')?.usd], [35, 7, 35]); // declined, former, free and out-of-range patrons are left out
 assert.strictEqual(earningsFrom(patrons, '2026-10-01', '2026-11-30', 'month').rows.map(row => row.usd).join(','), '5,35');
 console.log('patreon tests passed');
+
+// a Patreon login is only saved for an account with a creator page
+{
+  const { notCreator } = require('./patreonWeb');
+  assert.strictEqual(notCreator({ data: { attributes: { full_name: 'Karamelt' } }, included: [{ type: 'campaign', id: '1' }] }), null);
+  assert.ok(/signed in as Hanif A with no creator page/.test(notCreator({ data: { attributes: { full_name: 'Hanif A' } }, included: [] })));
+  console.log('patreon creator check passed');
+}

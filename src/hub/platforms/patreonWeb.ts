@@ -67,9 +67,19 @@ export async function webCall(method: string, route: string, body?: unknown, ses
 }
 
 // Saves the cookie only after Patreon shows a signed-in page for it, so a wrong paste is never stored.
+// Why this signed-in Patreon account cannot post for a creator page, or null when it can.
+export function notCreator(me: any): string | null {
+  if ((me?.included ?? []).some((item: any) => item.type === 'campaign')) return null;
+  const name = String(me?.data?.attributes?.full_name || me?.data?.attributes?.vanity || '').trim();
+  return `Patreon is signed in as ${name || 'an account'} with no creator page. Sign in to your creator account on patreon.com, then press Connect Patreon again. The login you had is kept.`;
+}
+
 export async function savePatreonWeb(raw: unknown): Promise<void> {
   const cookie = cookieFrom(raw);
   if (!cookie) throw new Error('That does not look like a Patreon cookie. Copy the session_id value from your browser.');
   await csrfFor({ cookie });
+  // a login for an account with no creator page cannot post: refused, so it never replaces the creator's working login
+  const problem = notCreator(await webCall('GET', '/api/current_user?include=campaign&json-api-version=1.0', undefined, { cookie }));
+  if (problem) throw new Error(problem);
   writeFileAtomic(PATREON_WEB_FILE, JSON.stringify({ cookie, savedAt: new Date().toISOString() }));
 }
