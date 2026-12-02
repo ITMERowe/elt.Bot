@@ -1,8 +1,8 @@
-import { contentDir } from '../hub/libraryLocation';
+import { contentDir } from '../hub/library/libraryLocation';
 import * as fs from 'fs';
 import * as path from 'path';
-import { writeFileAtomic } from '../hub/atomic';
-import { applyDateRenames, headingOf, planHumanRenames, postedOn } from '../hub/library';
+import { writeFileAtomic } from '../hub/core/atomic';
+import { applyDateRenames, headingOf, planHumanRenames, postedOn } from '../hub/library/library';
 
 // npm run rename-posts             shows what would be renamed and changes nothing
 // npm run rename-posts -- --apply  gives every folder in Content/posts and Content/products a readable name, "<date> <Title>" (see folderNames.ts)

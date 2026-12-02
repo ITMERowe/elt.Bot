@@ -4,7 +4,7 @@ The full technical reference. The short guide for everyday use is the [README](.
 
 A local dashboard for a creator or their manager. Write a post once and send it to Yapp, Gank and Patreon, keep a backup of every post and product with its audience and sales, and see tiers, members, earnings and the schedule on one screen each.
 
-The original Ganknow-to-Discord bot is parked in [legacy/ganknow-discord](legacy/ganknow-discord) and does not run; its features are coming back one at a time under Tools > Discord (below). The welcome picture's artwork and fonts are still read from that folder.
+The original Ganknow-to-Discord bot was removed from the repo (it is in the git history before 2026-12-02); its features are coming back one at a time under Tools > Discord (below). The welcome picture's artwork and fonts are in `assets/welcome/`.
 
 ## Setup
 
@@ -61,11 +61,11 @@ Choose **New post**. Write a title and, if you want, a caption. Yapp has one tex
 
 Limits: Patreon takes pictures and text only (no video, no schedule) and a tier always includes the tiers above it. Yapp publishes scheduled posts itself, even if this app is closed. Gank categories (several allowed) show when Gank is a target.
 
-From a terminal: `npm run post -- Outbox/<folder>` is a dry run, add `--live --yes` to publish. A post folder holds `caption.txt`, `post.json` (visibility, tiers, price and `priceUsd`, `title`, `categories`, optional `publishAt`) and the media; see [src/hub/outbox.ts](src/hub/outbox.ts).
+From a terminal: `npm run post -- Outbox/<folder>` is a dry run, add `--live --yes` to publish. A post folder holds `caption.txt`, `post.json` (visibility, tiers, price and `priceUsd`, `title`, `categories`, optional `publishAt`) and the media; see [src/hub/posting/outbox.ts](../src/hub/posting/outbox.ts).
 
 ## Back up your posts and products
 
-**Back up now** in Settings reads your posts from Yapp (published, drafts, scheduled) and Gank, and your Yapp and Gank products. Each post is a folder `<library>/posts/<date> <Title>/` (for example `2026-11-22 I bought a new sports bra`) holding only its pictures and videos. Its details (`post.md`, `meta.json`: id, audience, tiers, price, dates, sales, and one record per platform) are the app's and live in `data/library-data/posts/<same folder name>/` (`src/hub/sidecar.ts`), so the library folder is ready to re-upload or send as it is. A post on both platforms is one folder with a record for each; a post on one platform is marked "Only on Yapp" or "Only on Gank". Running it again is quick: saved posts are matched by id, only missing media is downloaded and sales and audience are refreshed. Posts you delete on Yapp stay in `Content/`. It also runs after every post you send, so the new post shows up in the Library. Products go to `Content/products/<date> <Title>/` with price, sales, description, thumbnail and the links buyers get (Drive links are saved, not the files). Patreon has no backup; posts this app sent are marked from the ids it recorded.
+**Back up now** in Settings reads your posts from Yapp (published, drafts, scheduled) and Gank, and your Yapp and Gank products. Each post is a folder `<library>/posts/<date> <Title>/` (for example `2026-11-22 I bought a new sports bra`) holding only its pictures and videos. Its details (`post.md`, `meta.json`: id, audience, tiers, price, dates, sales, and one record per platform) are the app's and live in `data/library-data/posts/<same folder name>/` (`src/hub/library/sidecar.ts`), so the library folder is ready to re-upload or send as it is. A post on both platforms is one folder with a record for each; a post on one platform is marked "Only on Yapp" or "Only on Gank". Running it again is quick: saved posts are matched by id, only missing media is downloaded and sales and audience are refreshed. Posts you delete on Yapp stay in `Content/`. It also runs after every post you send, so the new post shows up in the Library. Products go to `Content/products/<date> <Title>/` with price, sales, description, thumbnail and the links buyers get (Drive links are saved, not the files). Patreon has no backup; posts this app sent are marked from the ids it recorded.
 
 `npm run rename-posts -- --apply` renames older folders to the readable form (stop the dashboard first); every rename is logged in `data/folder-renames.json` so it can be undone.
 
@@ -92,13 +92,18 @@ For copying saved posts to the platform that does not have them: `npx ts-node sr
 | Path | What |
 | --- | --- |
 | `src/guiServer.ts` | Dashboard server |
-| `src/hub/` | The library code: post package format, queue, library, publishers (Yapp, Gank, Patreon in `publishers/`), backups, turbo.cr (`turbo.ts`), the notification bell (`notifications.ts`, `patreonModeration.ts`), the Discord bot (`discord.ts`, `announce.ts`, `discordBot.ts`, `moderation.ts`, `welcomeBanner.ts`), and its tests (`*.test.ts`) |
+| `src/hub/posting/` | A post: its package format (`outbox.ts`), the queue, publishing to the platforms, and the check for a send whose result is unknown |
+| `src/hub/library/` | The backup folder and what is in it: listing, backups from Yapp and Gank, products, matching a post across platforms, the library folder choice, the details files kept in `data/library-data` (`sidecar.ts`), video previews |
+| `src/hub/platforms/` | Talking to each platform: Gank, Patreon (API and web), turbo.cr, the Yapp and Gank sign-ins, and Yapp analytics |
+| `src/hub/publishers/` | One file per platform that sends a post: Yapp, Gank and Patreon, with their plans and tests |
+| `src/hub/discord/` | The Discord bot: announcing posts, the welcome picture, the forbidden-channel moderation |
+| `src/hub/core/` | Small shared helpers: atomic file writes, the request guard, read retries, exchange rates, date ranges, the notification bell, the folder picker |
 | `src/tools/` | Command-line scripts you run by hand: the Patreon copy and fix scripts (`patreonBackfill.ts`, `patreonReplace.ts`, `patreonLinkify.ts`, `patreonVideoThumbs.ts`, `patreonBlurred.ts`), the Yapp and Gank back-fill (`backfill.ts`), `upgradePictures.ts`, `renamePosts.ts`, `stampPosts.ts`, `gankCategories.ts`, and the console capture scripts for Patreon's editor |
 | `public/` | The dashboard: `index.html`, `styles.css` and its scripts in load order (`core.js`, `shell.js`, `earnings.js`, `screens.js`, `forms.js`, `composer.js`, `boot.js`, `discord.js`), plus the browser scripts (backup, session export) |
 | `Content/posts/`, `Content/products/` | Your backup, one folder per post or product (local only) |
 | `Outbox/`, `data/` | Drafts, sessions, caches, records of what was posted (local only) |
 | `docs/` | What each platform's docs and live app do: `yapp-knowledge.md`, `gank-knowledge.md`, `gank-posting-plan.md`, `patreon-knowledge.md` |
 | `launcher/` | Windows launcher for the dashboard (its build output and the exe are not in git) |
-| `legacy/ganknow-discord/` | The parked Ganknow and Discord bot |
+| `assets/welcome/` | The welcome picture's background, foreground and fonts |
 
 Tests: `npm test`.

@@ -1,9 +1,9 @@
 import * as fs from 'fs';
 import * as path from 'path';
-import { PostPackage } from '../outbox';
-import { hasPatreonWeb, webCall } from '../patreonWeb';
-import { readCachedRate } from '../rates';
-import { UnclearSend } from '../unclearSend';
+import { PostPackage } from '../posting/outbox';
+import { hasPatreonWeb, webCall } from '../platforms/patreonWeb';
+import { readCachedRate } from '../core/rates';
+import { UnclearSend } from '../posting/unclearSend';
 import { mimeFor } from './gankPlan';
 import { keptPriceUsd, newDraftBody, patchBody, patreonCannotPost, PatreonAudience, PatreonRule, PatreonTierInfo, planPatreonPost } from './patreonPlan';
 

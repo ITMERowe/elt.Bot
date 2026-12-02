@@ -1,11 +1,11 @@
-import { sidecar } from '../hub/sidecar';
-import { contentDir } from '../hub/libraryLocation';
+import { sidecar } from '../hub/library/sidecar';
+import { contentDir } from '../hub/library/libraryLocation';
 import * as fs from 'fs';
 import * as path from 'path';
-import { fetchGankPosts } from '../hub/gank';
-import { writeFileAtomic } from '../hub/atomic';
-import { sizeOfImage } from '../hub/imageSize';
-import { fullSizeUrl, normalizeGankPost } from '../hub/merge';
+import { fetchGankPosts } from '../hub/platforms/gank';
+import { writeFileAtomic } from '../hub/core/atomic';
+import { sizeOfImage } from '../hub/library/imageSize';
+import { fullSizeUrl, normalizeGankPost } from '../hub/library/merge';
 
 // npx ts-node src/tools/upgradePictures.ts
 // Some saved pictures are small copies (Yapp's, or Gank's 340 px ones). Gank serves the original when "=s0" is added to a picture's

@@ -30,7 +30,7 @@ Goal: one composer post goes to Yapp, Gank and Patreon.
 
 ## 4. Record and merge (about 30 min)
 - After a successful post, write the folder in `Content/posts` with `meta.platforms.yapp` and `meta.platforms.gank` records, so the next backup matches them (the existing merge keys on caption, media and audience).
-- The outbox (`src/hub/outbox.ts`) tracks each platform separately: one can fail and retry without posting twice on the other.
+- The outbox (`src/hub/posting/outbox.ts`) tracks each platform separately: one can fail and retry without posting twice on the other.
 
 ## 5. Tests and docs
 - Unit test the audience and price mapping and the partial-failure outbox case (`ts-node`, add to `npm test`).

@@ -1,12 +1,12 @@
-import { sidecar } from '../hub/sidecar';
-import { contentDir } from '../hub/libraryLocation';
+import { sidecar } from '../hub/library/sidecar';
+import { contentDir } from '../hub/library/libraryLocation';
 import * as fs from 'fs';
 import * as path from 'path';
-import { readPost } from '../hub/library';
+import { readPost } from '../hub/library/library';
 import { postPackage } from './patreonBackfill';
 import { replacePatreonImages } from '../hub/publishers/patreon';
 import { PATREON_IMAGE } from '../hub/publishers/patreonPlan';
-import { blurredPicture, videoThumbnail } from '../hub/videoThumb';
+import { blurredPicture, videoThumbnail } from '../hub/library/videoThumb';
 
 // npx ts-node src/tools/patreonBlurred.ts <post folder name>   saves a post already on Patreon with blurred pictures, for a post Patreon
 // suspended. A photo post shows the photos blurred and adds a Google Drive link to the unblurred ones at the end of the text (the

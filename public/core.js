@@ -1,4 +1,4 @@
-// Yapp creator dashboard, one screen per section. The older Ganknow and Discord controls are parked in legacy/ganknow-discord/dashboard.
+// Yapp creator dashboard, one screen per section.
 const $ = selector => document.querySelector(selector);
 const $$ = selector => [...document.querySelectorAll(selector)];
 const ownHeaders = { 'X-Elt-Dashboard': '1' };

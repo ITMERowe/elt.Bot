@@ -1,5 +1,5 @@
 import * as path from 'path';
-import { PostPackage } from '../outbox';
+import { PostPackage } from '../posting/outbox';
 import { key } from './gankPlan';
 
 // Turns a post package into the requests Patreon's own editor sends (captured 2026-11-22):

@@ -23,7 +23,7 @@ function renderDiscord() {
 	renderModeration();
 	if (discord.ready) loadAnnounce(); else $('#announceText').textContent = NEEDS_BOT;
 }
-// New Gank posts the channel has not been told about (see src/hub/announce.ts). Nothing is announced until "Start from now".
+// New Gank posts the channel has not been told about (see src/hub/discord/announce.ts). Nothing is announced until "Start from now".
 const NEEDS_BOT = 'Connect the bot above first.';
 let announcePending = [];
 async function loadAnnounce() {

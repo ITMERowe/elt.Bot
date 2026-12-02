@@ -1,9 +1,9 @@
 import { chromium, Page, Locator } from 'playwright';
 import * as fs from 'fs';
-import { writeFileAtomic } from '../atomic';
+import { writeFileAtomic } from '../core/atomic';
 import * as path from 'path';
-import { PostPackage } from '../outbox';
-import { UnclearSend } from '../unclearSend';
+import { PostPackage } from '../posting/outbox';
+import { UnclearSend } from '../posting/unclearSend';
 import { describeSlot } from './yappSchedule';
 
 // Posts through the creator dashboard composer (creators.yapp.ink/feeds), reusing a session you exported from your

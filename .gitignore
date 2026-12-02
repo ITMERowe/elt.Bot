@@ -10,9 +10,7 @@ Content/
 Outbox/
 data/
 
-# Parked Ganknow/Discord bot: its state, thumbnails and debug dumps
-legacy/ganknow-discord/data/
-legacy/ganknow-discord/tmp/
+# Local assistant files
 .agents/
 
 # Windows launcher build output (rebuild with npm run build-exe)

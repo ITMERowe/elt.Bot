@@ -1,7 +1,7 @@
 import * as fs from 'fs';
 import * as path from 'path';
-import { PostPackage } from '../outbox';
-import { GankCategory, GankTier } from '../gank';
+import { PostPackage } from '../posting/outbox';
+import { GankCategory, GankTier } from '../platforms/gank';
 
 // Turns a post package (written for Yapp: rupiah, Yapp tier names) into what Gank's editor asks for.
 // Pure: no network, so every rule here is tested. The call that sends it is in gank.ts (publishers).

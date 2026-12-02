@@ -1,9 +1,9 @@
-import { sidecar } from '../hub/sidecar';
-import { contentDir } from '../hub/libraryLocation';
+import { sidecar } from '../hub/library/sidecar';
+import { contentDir } from '../hub/library/libraryLocation';
 import * as fs from 'fs';
 import * as path from 'path';
-import { writeFileAtomic } from '../hub/atomic';
-import { readPost } from '../hub/library';
+import { writeFileAtomic } from '../hub/core/atomic';
+import { readPost } from '../hub/library/library';
 import { postPackage } from './patreonBackfill';
 import { PATREON_IMAGE } from '../hub/publishers/patreonPlan';
 import { patreonPostState, replacePatreonImages } from '../hub/publishers/patreon';

@@ -1,13 +1,13 @@
-import { sidecar } from '../hub/sidecar';
-import { contentDir } from '../hub/libraryLocation';
+import { sidecar } from '../hub/library/sidecar';
+import { contentDir } from '../hub/library/libraryLocation';
 import * as fs from 'fs';
 import * as path from 'path';
-import { writeFileAtomic } from '../hub/atomic';
-import { readPost } from '../hub/library';
+import { writeFileAtomic } from '../hub/core/atomic';
+import { readPost } from '../hub/library/library';
 import { postPackage } from './patreonBackfill';
 import { patreonPostState, replacePatreonImages, resavePatreonPost } from '../hub/publishers/patreon';
 import { PATREON_IMAGE } from '../hub/publishers/patreonPlan';
-import { videoThumbnail } from '../hub/videoThumb';
+import { videoThumbnail } from '../hub/library/videoThumb';
 
 // npx ts-node src/tools/patreonVideoThumbs.ts [post folder name]
 // For video posts already on Patreon (data/patreon-backfill.json): a post with no picture gets the video's 30th frame as its

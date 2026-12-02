@@ -1,15 +1,15 @@
-import { sidecar } from '../hub/sidecar';
-import { contentDir } from '../hub/libraryLocation';
+import { sidecar } from '../hub/library/sidecar';
+import { contentDir } from '../hub/library/libraryLocation';
 import * as fs from 'fs';
 import * as path from 'path';
-import { fullSizeFiles, readPost } from '../hub/library';
-import { fetchGankProducts } from '../hub/gank';
+import { fullSizeFiles, readPost } from '../hub/library/library';
+import { fetchGankProducts } from '../hub/platforms/gank';
 import { splitYappCaption } from './backfill';
-import { PostPackage } from '../hub/outbox';
-import { writeFileAtomic } from '../hub/atomic';
+import { PostPackage } from '../hub/posting/outbox';
+import { writeFileAtomic } from '../hub/core/atomic';
 import { PATREON_IMAGE, VIDEO_COLLECTION, videoHere } from '../hub/publishers/patreonPlan';
 import { publishToPatreon } from '../hub/publishers/patreon';
-import { UnclearSend } from '../hub/unclearSend';
+import { UnclearSend } from '../hub/posting/unclearSend';
 import { DONE_FILE as PRODUCTS_DONE_FILE, PRODUCTS, postedOn as productPostedOn, productPackage } from './patreonProducts';
 
 // Copies the saved posts AND shop products to Patreon in one run, oldest first, with no notifications.

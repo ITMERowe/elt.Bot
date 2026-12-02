@@ -1,12 +1,12 @@
-import { sidecar } from '../hub/sidecar';
-import { contentDir } from '../hub/libraryLocation';
+import { sidecar } from '../hub/library/sidecar';
+import { contentDir } from '../hub/library/libraryLocation';
 import * as fs from 'fs';
 import * as path from 'path';
-import { PostPackage } from '../hub/outbox';
-import { fullSizeFiles, readPost } from '../hub/library';
-import { writeFileAtomic } from '../hub/atomic';
-import { readCachedRate } from '../hub/rates';
-import { UnclearSend } from '../hub/unclearSend';
+import { PostPackage } from '../hub/posting/outbox';
+import { fullSizeFiles, readPost } from '../hub/library/library';
+import { writeFileAtomic } from '../hub/core/atomic';
+import { readCachedRate } from '../hub/core/rates';
+import { UnclearSend } from '../hub/posting/unclearSend';
 import { gankReady, publishToGank } from '../hub/publishers/gank';
 import { hasYappSession, publishToYapp, readCachedTiers, tierKey } from '../hub/publishers/yapp';
 

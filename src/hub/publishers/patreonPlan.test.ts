@@ -1,7 +1,7 @@
 import * as assert from 'assert';
 import { keptPriceUsd, linePieces, newDraftBody, videoHere, patchBody, patreonCannotPost, patreonDoc, planPatreonPost } from './patreonPlan';
-import { cookieFrom, csrfFrom } from '../patreonWeb';
-import { PostPackage } from '../outbox';
+import { cookieFrom, csrfFrom } from '../platforms/patreonWeb';
+import { PostPackage } from '../posting/outbox';
 
 // the tiers and rules as Patreon sent them (read 2026-11-22); Patreon's tier names carry an emoji and a trailing space
 const audience = {

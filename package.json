@@ -9,12 +9,11 @@
     "stamp-posts": "ts-node --transpile-only src/tools/stampPosts.ts",
     "rename-posts": "ts-node --transpile-only src/tools/renamePosts.ts",
     "stop": "node -e \"fetch('http://127.0.0.1:4173/api/shutdown',{method:'POST',headers:{'X-Elt-Dashboard':'1'}}).then(()=>console.log('Bot and GUI stopped.')).catch(()=>console.log('GUI is not running.'))\"",
-    "post": "ts-node src/hub/publish.ts",
+    "post": "ts-node src/hub/posting/publish.ts",
     "build": "tsc -p tsconfig.json",
     "start": "node dist/guiServer.js",
     "build-exe": "dotnet publish launcher/BotGuiLauncher.csproj -c Release -r win-x64 --self-contained true -p:PublishSingleFile=true -p:DebugType=None -o .",
-    "legacy": "npm --prefix legacy/ganknow-discord run",
-    "test": "ts-node src/hub/outbox.test.ts && ts-node src/hub/queue.test.ts && ts-node src/hub/library.test.ts && ts-node src/hub/backup.test.ts && ts-node src/hub/analytics.test.ts && ts-node src/hub/products.test.ts && ts-node src/hub/gank.test.ts && ts-node src/hub/merge.test.ts && ts-node src/hub/gankBackup.test.ts && ts-node src/hub/rates.test.ts && ts-node src/hub/range.test.ts && ts-node src/hub/publishers/yappSchedule.test.ts && ts-node src/hub/publishers/gankPlan.test.ts && ts-node src/hub/guard.test.ts && ts-node src/hub/atomic.test.ts && ts-node src/hub/patreon.test.ts && ts-node src/hub/publishers/patreonPlan.test.ts && ts-node src/hub/patreonLinks.test.ts && ts-node src/hub/folderNames.test.ts && ts-node src/hub/discord.test.ts && ts-node src/hub/announce.test.ts && ts-node src/hub/welcomeBanner.test.ts && ts-node src/hub/moderation.test.ts && ts-node src/tools/backfill.test.ts && ts-node src/hub/turbo.test.ts && ts-node src/hub/patreonModeration.test.ts && ts-node src/hub/notifications.test.ts && ts-node src/hub/unclearSend.test.ts && ts-node src/hub/readRetry.test.ts && ts-node src/hub/libraryLocation.test.ts && ts-node src/hub/videoPreview.test.ts && ts-node src/hub/sidecar.test.ts"
+    "test": "ts-node src/hub/posting/outbox.test.ts && ts-node src/hub/posting/queue.test.ts && ts-node src/hub/library/library.test.ts && ts-node src/hub/library/backup.test.ts && ts-node src/hub/platforms/analytics.test.ts && ts-node src/hub/library/products.test.ts && ts-node src/hub/platforms/gank.test.ts && ts-node src/hub/library/merge.test.ts && ts-node src/hub/library/gankBackup.test.ts && ts-node src/hub/core/rates.test.ts && ts-node src/hub/core/range.test.ts && ts-node src/hub/publishers/yappSchedule.test.ts && ts-node src/hub/publishers/gankPlan.test.ts && ts-node src/hub/core/guard.test.ts && ts-node src/hub/core/atomic.test.ts && ts-node src/hub/platforms/patreon.test.ts && ts-node src/hub/publishers/patreonPlan.test.ts && ts-node src/hub/library/patreonLinks.test.ts && ts-node src/hub/library/folderNames.test.ts && ts-node src/hub/discord/discord.test.ts && ts-node src/hub/discord/announce.test.ts && ts-node src/hub/discord/welcomeBanner.test.ts && ts-node src/hub/discord/moderation.test.ts && ts-node src/tools/backfill.test.ts && ts-node src/hub/platforms/turbo.test.ts && ts-node src/hub/platforms/patreonModeration.test.ts && ts-node src/hub/core/notifications.test.ts && ts-node src/hub/posting/unclearSend.test.ts && ts-node src/hub/core/readRetry.test.ts && ts-node src/hub/library/libraryLocation.test.ts && ts-node src/hub/library/videoPreview.test.ts && ts-node src/hub/library/sidecar.test.ts"
   },
   "dependencies": {
     "@napi-rs/canvas": "^1.0.9",
@@ -29,5 +28,5 @@
     "ts-node-dev": "^2.0.0",
     "typescript": "^5.1.6"
   },
-  "description": "Yapp content hub: post once from a local dashboard, back up your Yapp posts. The old Ganknow-to-Discord bot is parked in legacy/ganknow-discord."
+  "description": "Yapp content hub: post once from a local dashboard, back up your Yapp posts."
 }

@@ -1,8 +1,8 @@
-import { contentDir } from '../hub/libraryLocation';
+import { contentDir } from '../hub/library/libraryLocation';
 import * as fs from 'fs';
 import * as path from 'path';
-import { writeFileAtomic } from '../hub/atomic';
-import { PostPackage } from '../hub/outbox';
+import { writeFileAtomic } from '../hub/core/atomic';
+import { PostPackage } from '../hub/posting/outbox';
 import { PATREON_IMAGE } from '../hub/publishers/patreonPlan';
 
 // Builds the pay per post Patreon post for a shop product. patreonBackfill.ts does the posting.

@@ -1,6 +1,6 @@
 import * as assert from 'assert';
 import { categoryIdFor, createBody, gankTime, mediaItem, mimeFor, planGankPost } from './gankPlan';
-import { PostPackage } from '../outbox';
+import { PostPackage } from '../posting/outbox';
 
 const tiers = [
   { id: 't1', name: 'Hot & Sticky', active: true, prices: [] },

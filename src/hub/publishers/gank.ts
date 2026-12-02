@@ -1,9 +1,9 @@
 import * as fs from 'fs';
 import * as path from 'path';
-import { PostPackage } from '../outbox';
-import { sendFinal, UnclearSend } from '../unclearSend';
-import { fetchGankCategories, GankSession, hasGankSession, readCachedGank, requireSession, V1, V2 } from '../gank';
-import { readCachedRate } from '../rates';
+import { PostPackage } from '../posting/outbox';
+import { sendFinal, UnclearSend } from '../posting/unclearSend';
+import { fetchGankCategories, GankSession, hasGankSession, readCachedGank, requireSession, V1, V2 } from '../platforms/gank';
+import { readCachedRate } from '../core/rates';
 import { createBody, GankPlan, mediaItem, mimeFor, planGankPost } from './gankPlan';
 
 // Posting to Gank with plain requests and the saved login, the same calls Gank's own editor makes (captured 2026-11-22):
