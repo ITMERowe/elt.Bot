@@ -1,0 +1,43 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <title>Connect to ELT Bot</title>
+  <style>
+    /* The icon's look: its tan, thick black outlines, flat fills and round shapes */
+    :root { color-scheme: light; --tan: #c78d6c; --tan-light: #d8a283; --ink: #000000; --paper: #fafafa; }
+    body { width: 280px; margin: 0; padding: 16px; background: var(--paper); color: var(--ink); font: 600 14px/1.4 ui-rounded, "Segoe UI Variable", "Segoe UI", system-ui, sans-serif; }
+    header { display: flex; align-items: center; gap: 12px; margin-bottom: 12px; }
+    h1 { margin: 0; font-size: 18px; font-weight: 800; }
+    p { margin: 0 0 12px; }
+    #dashboard { display: flex; align-items: center; gap: 8px; padding: 8px 12px; border: 2px solid var(--ink); border-radius: 12px; background: #ffffff; }
+    /* the dot only repeats what the words say */
+    #dashboard::before { content: ""; flex: none; width: 10px; height: 10px; border: 2px solid var(--ink); border-radius: 50%; background: #ffffff; }
+    #dashboard[data-state="up"]::before { background: #35a853; }
+    #dashboard[data-state="down"]::before { background: #e5484d; }
+    button { display: block; width: 100%; margin-bottom: 12px; padding: 8px 12px; border: 3px solid var(--ink); border-radius: 999px; background: var(--tan); box-shadow: 0 3px 0 var(--ink); color: var(--ink); font: inherit; font-weight: 800; cursor: pointer; }
+    button:hover:not(:disabled) { background: var(--tan-light); }
+    button:active:not(:disabled) { transform: translateY(3px); box-shadow: none; }
+    button:focus-visible { outline: 3px solid var(--ink); outline-offset: 4px; }
+    button:disabled { border-color: #767676; background: #e8e4e1; box-shadow: none; color: #5c5c5c; cursor: default; }
+    button.connected, button.connected:hover:not(:disabled) { background: #d7f0dc; }
+    #status:empty { display: none; }
+    #status { margin: 4px 0 0; }
+  </style>
+</head>
+<body>
+  <header>
+    <img src="icons/128.png" width="48" height="48" alt="">
+    <h1>ELT Bot Connect</h1>
+  </header>
+  <p id="dashboard" role="status">Checking the dashboard…</p>
+  <p>Sign in to the site first, then connect it.</p>
+  <button id="yapp" type="button" disabled>Connect Yapp</button>
+  <button id="gank" type="button" disabled>Connect Gank</button>
+  <button id="patreon" type="button" disabled>Connect Patreon</button>
+  <button id="turbo" type="button" disabled>Connect turbo.cr</button>
+  <p id="status" role="status"></p>
+  <script src="session.js"></script>
+  <script src="popup.js"></script>
+</body>
+</html>

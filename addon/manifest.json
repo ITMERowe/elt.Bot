@@ -1,0 +1,18 @@
+{
+  "manifest_version": 3,
+  "name": "ELT Bot Connect",
+  "version": "1.0.0",
+  "description": "Connects your Yapp, Gank, Patreon or turbo.cr login to the ELT Bot dashboard on this computer, only when you press the button.",
+  "icons": { "16": "icons/16.png", "32": "icons/32.png", "48": "icons/48.png", "128": "icons/128.png" },
+  "browser_specific_settings": {
+    "gecko": {
+      "id": "connect@elt-bot.local",
+      "strict_min_version": "127.0",
+      "data_collection_permissions": { "required": ["authenticationInfo"] }
+    }
+  },
+  "permissions": ["cookies", "scripting"],
+  "host_permissions": ["https://*.yapp.ink/*", "https://ganknow.com/*", "https://*.patreon.com/*", "https://*.turbo.cr/*", "http://127.0.0.1/*"],
+  "content_security_policy": { "extension_pages": "script-src 'self'; object-src 'self'" },
+  "action": { "default_icon": { "16": "icons/16.png", "32": "icons/32.png", "48": "icons/48.png", "128": "icons/128.png" }, "default_title": "Connect to ELT Bot", "default_popup": "popup.html" }
+}
