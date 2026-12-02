@@ -1,8 +1,18 @@
-# ELT Bot Connect (add-on)
+# ELT Bot Connect
 
-Browser add-on for the elt.Bot dashboard (https://github.com/ITMERowe/elt.Bot, branch `main`). Works in Firefox 127+, Chrome and Edge.
+**Connect your Yapp, Gank, Patreon and turbo.cr logins to the elt.Bot dashboard with one click.**
 
-- **Chrome / Edge:** unzip, open `chrome://extensions` or `edge://extensions`, turn on Developer mode, choose Load unpacked, pick the `addon` folder.
-- **Firefox:** `about:debugging#/runtime/this-firefox` > Load Temporary Add-on > `addon/manifest.json`. To keep it, zip the contents of `addon/`, submit it at addons.mozilla.org as "On your own" (unlisted), and open the signed `.xpi`.
+No copying cookies, no developer tools. Sign in to a site the way you normally do, open this add-on and press its **Connect** button. A green tick shows what's connected.
 
-It reads a login only when you press its button and sends it only to `127.0.0.1` (the dashboard must be running).
+- Works in Firefox, Zen, Chrome and Edge.
+- Reads a login only when you press a button, and sends it only to the dashboard on your own computer (`127.0.0.1`). Nothing goes anywhere else.
+- Tells you if the dashboard isn't running.
+
+You need the [elt.Bot dashboard](https://github.com/ITMERowe/elt.Bot) running first.
+
+## Install
+
+Download this page with **Code > Download ZIP** and unzip it.
+
+- **Chrome or Edge:** open `chrome://extensions` (or `edge://extensions`), turn on **Developer mode**, choose **Load unpacked** and pick the `addon` folder.
+- **Firefox or Zen:** open `about:debugging#/runtime/this-firefox`, choose **Load Temporary Add-on** and pick `addon/manifest.json`. It is removed when the browser closes, until a Mozilla-signed version is available.
