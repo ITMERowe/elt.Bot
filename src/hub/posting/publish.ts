@@ -9,7 +9,7 @@ import { gankPlanFor, gankReady, publishToGank } from '../publishers/gank';
 import { patreonCannotPost, patreonPlanProblem, patreonReady, publishToPatreon } from '../publishers/patreon';
 import { PATREON_IMAGE, VIDEO_COLLECTION, videoHere } from '../publishers/patreonPlan';
 import { turboLinkFor, turboReady } from '../platforms/turbo';
-import { videoThumbnail } from '../library/videoThumb';
+import { squareVideo, videoThumbnail } from '../library/videoThumb';
 import { UnclearSend } from './unclearSend';
 import { clearFailure, recordFailure } from '../core/notifications';
 
@@ -60,6 +60,7 @@ async function main(): Promise<void> {
   const targets = to ? to.slice(5).split(',') : ['yapp']; // Gank only when asked for with --to=yapp,ganknow
 
   const pkg = readPackage(folder);
+  if (live) pkg.media = await Promise.all(pkg.media.map(file => PATREON_IMAGE.test(file) ? file : squareVideo(file))); // a video stored with non-square pixels is sent as a square-pixel copy
   if (pkg.publishAt && new Date(pkg.publishAt).getTime() < Date.now() + MIN_SCHEDULE_LEAD_MS) {
     throw new Error(`publishAt ${pkg.publishAt} is in the past or less than 5 minutes away. Pick a later time, or remove it to post now.`);
   }
