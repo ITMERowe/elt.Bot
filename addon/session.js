@@ -16,4 +16,9 @@ function yappState(cookies) {
   };
 }
 
-if (typeof module !== 'undefined') module.exports = { yappState };
+// Yapp's short-lived `at` cookie runs out after a few days and only a visit to Yapp renews it; a saved copy that has run out is refused at once.
+function yappStale(cookies) {
+  try { return JSON.parse(atob(cookies.find(cookie => cookie.name === 'at').value.split('.')[1].replace(/-/g, '+').replace(/_/g, '/'))).exp * 1000 < Date.now(); } catch { return false; }
+}
+
+if (typeof module !== 'undefined') module.exports = { yappState, yappStale };
