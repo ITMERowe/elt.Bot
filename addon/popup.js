@@ -17,8 +17,10 @@ async function askToSignIn(url, name) {
 
 async function connectYapp() {
   // shortcut: reads the normal cookie jar, so a sign-in inside a Firefox container tab or a private window is not seen
-  const session = yappState(await ext.cookies.getAll({ url: 'https://creators.yapp.ink/feeds' }));
+  const cookies = await ext.cookies.getAll({ url: 'https://creators.yapp.ink/feeds' });
+  const session = yappState(cookies);
   if (!session) return askToSignIn('https://creators.yapp.ink/auth', 'Yapp');
+  if (yappStale(cookies)) { await ext.tabs.create({ url: 'https://creators.yapp.ink/feeds' }); return 'Your Yapp login in Firefox is out of date. Yapp is opening to renew it; once it has loaded, press Connect Yapp again.'; }
   await send('/api/session/yapp', session);
   return 'Yapp is connected.';
 }
